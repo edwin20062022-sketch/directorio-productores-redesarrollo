@@ -23,10 +23,42 @@ internal sealed class ProducerConfiguration : IEntityTypeConfiguration<Producer>
             .HasMaxLength(200)
             .IsRequired();
 
+        builder.Property(entity => entity.Brand)
+            .HasMaxLength(200);
+
+        builder.Property(entity => entity.Products)
+            .HasMaxLength(1000);
+
+        builder.Property(entity => entity.ShortDescription)
+            .HasMaxLength(2000);
+
+        builder.Property(entity => entity.LongDescription)
+            .HasMaxLength(8000);
+
+        builder.Property(entity => entity.Municipality)
+            .HasMaxLength(200);
+
+        builder.Property(entity => entity.PhonePublic)
+            .HasMaxLength(50);
+
+        builder.Property(entity => entity.EmailPublic)
+            .HasMaxLength(254);
+
+        builder.Property(entity => entity.WebsiteUrl)
+            .HasMaxLength(500);
+
+        builder.Property(entity => entity.Whatsapp)
+            .HasMaxLength(50);
+
+        builder.Property(entity => entity.DisplayOrder)
+            .HasDefaultValue(0)
+            .IsRequired();
+
         builder.Property(entity => entity.Description)
             .HasMaxLength(4000);
 
         builder.HasIndex(entity => entity.CategoryId);
+        builder.HasIndex(entity => new { entity.CategoryId, entity.DisplayOrder });
 
         builder.HasOne(entity => entity.Category)
             .WithMany(category => category.Producers)
