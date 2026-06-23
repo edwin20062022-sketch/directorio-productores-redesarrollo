@@ -1,0 +1,73 @@
+@page "/categorias/{slug}"
+@model CategoryIndexModel
+@{
+    ViewData["Title"] = Model.ViewModel?.CategoryName ?? "Categoría";
+}
+
+@if (Model.ViewModel is null)
+{
+    <section class="content-section">
+        <div class="empty-state">
+            <h1>Categoría no encontrada</h1>
+            <p>La categoría solicitada no existe o fue eliminada.</p>
+        </div>
+    </section>
+}
+else
+{
+    <section class="content-section content-section--tight">
+        <div class="page-hero page-hero--category">
+            <img src="@Model.ViewModel.BannerImagePath" alt="@Model.ViewModel.CategoryName" />
+        </div>
+
+        <h1 class="section-title">Filtrar:</h1>
+
+        <div class="chip-grid">
+            @foreach (var chip in Model.ViewModel.Chips)
+            {
+                <span class="chip @chip.ThemeClass">@chip.Label</span>
+            }
+        </div>
+
+        <div class="table-shell">
+            <div class="table-shell__scroll">
+                <table class="producer-table">
+                    <thead>
+                        <tr>
+                            <th>Productor</th>
+                            <th>Marca</th>
+                            <th>Descripción</th>
+                            <th>Teléfono</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.ViewModel.Rows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty-state empty-state--table">No hay productores registrados para esta categoría.</div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var row in Model.ViewModel.Rows)
+                            {
+                                <tr>
+                                    <td data-label="Productor">@row.ProducerName</td>
+                                    <td data-label="Marca">@row.Brand</td>
+                                    <td data-label="Descripción">@row.Description</td>
+                                    <td data-label="Teléfono">@row.PhoneDisplay</td>
+                                    <td data-label="Ver más">
+                                        <a class="action-button" asp-page="/Productores/Index" asp-route-legacyId="@row.LegacyId">VER MÁS</a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+}

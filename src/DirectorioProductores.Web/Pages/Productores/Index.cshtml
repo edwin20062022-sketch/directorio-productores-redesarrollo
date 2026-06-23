@@ -1,0 +1,127 @@
+@page "/productores/{legacyId}"
+@model ProducerIndexModel
+@{
+    ViewData["Title"] = Model.ViewModel?.ProducerName ?? "Productor";
+}
+
+@if (Model.ViewModel is null)
+{
+    <section class="content-section">
+        <div class="empty-state">
+            <h1>Productor no encontrado</h1>
+            <p>El productor solicitado no existe.</p>
+        </div>
+    </section>
+}
+else
+{
+    <section class="content-section content-section--tight">
+        <div class="page-hero page-hero--category">
+            <img src="@Model.ViewModel.BannerImagePath" alt="@Model.ViewModel.CategoryName" />
+            <div class="page-hero__overlay">@Model.ViewModel.CategoryName.ToUpperInvariant()</div>
+        </div>
+
+        <div class="details-grid">
+            <div class="details-card">
+                <h2>Productor</h2>
+                <p>@Model.ViewModel.ProducerName</p>
+            </div>
+            <div class="details-card">
+                <h2>Marca</h2>
+                <p>@Model.ViewModel.Brand</p>
+            </div>
+            <div class="details-card details-card--full">
+                <h2>Descripción</h2>
+                <p>@Model.ViewModel.Description</p>
+            </div>
+            <div class="details-card">
+                <h2>Teléfono</h2>
+                <p>@Model.ViewModel.PhoneDisplay</p>
+            </div>
+            <div class="details-card">
+                <h2>Productos</h2>
+                <p>@Model.ViewModel.Products</p>
+            </div>
+            <div class="details-card">
+                <h2>Municipio</h2>
+                <p>@Model.ViewModel.Municipality</p>
+            </div>
+            <div class="details-card">
+                <h2>Correo</h2>
+                @if (!string.IsNullOrWhiteSpace(Model.ViewModel.Email))
+                {
+                    <p><a href="mailto:@Model.ViewModel.Email">@Model.ViewModel.Email</a></p>
+                }
+                else
+                {
+                    <p>Sin correo registrado</p>
+                }
+            </div>
+            <div class="details-card">
+                <h2>WhatsApp</h2>
+                @if (!string.IsNullOrWhiteSpace(Model.ViewModel.WhatsappLink))
+                {
+                    <p><a href="@Model.ViewModel.WhatsappLink" target="_blank" rel="noreferrer">@Model.ViewModel.WhatsappDisplay</a></p>
+                }
+                else
+                {
+                    <p>No disponible</p>
+                }
+            </div>
+        </div>
+
+        <div class="section-row">
+            <div>
+                <h2 class="section-subtitle">Galería de fotos</h2>
+                <div class="gallery-grid">
+                    @if (Model.ViewModel.Images.Count == 0)
+                    {
+                        <div class="gallery-placeholder gallery-placeholder--large"></div>
+                        <div class="gallery-stack">
+                            <div class="gallery-placeholder"></div>
+                            <div class="gallery-placeholder"></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="gallery-stack">
+                            @foreach (var image in Model.ViewModel.Images)
+                            {
+                                <div class="gallery-frame">
+                                    <img src="@image.Url" alt="@image.AltText" />
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="share-block">
+                <div class="share-block__label">Compartir:</div>
+                <div class="social-links">
+                    @foreach (var link in Model.ViewModel.SocialLinks)
+                    {
+                        <a href="@link.Url" target="_blank" rel="noreferrer">
+                            <img src="@link.IconPath" alt="@link.Label" />
+                        </a>
+                    }
+                </div>
+
+                <div class="contact-list">
+                    @if (!string.IsNullOrWhiteSpace(Model.ViewModel.PhoneLink))
+                    {
+                        <a href="@Model.ViewModel.PhoneLink">@Model.ViewModel.PhoneDisplay</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.ViewModel.Email))
+                    {
+                        <a href="mailto:@Model.ViewModel.Email">@Model.ViewModel.Email</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.ViewModel.WhatsappLink))
+                    {
+                        <a href="@Model.ViewModel.WhatsappLink" target="_blank" rel="noreferrer">WhatsApp</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+}

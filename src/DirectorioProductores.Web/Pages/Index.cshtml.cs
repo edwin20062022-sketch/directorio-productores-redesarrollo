@@ -1,19 +1,14 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using DirectorioProductores.Web.Services;
 
 namespace DirectorioProductores.Web.Pages;
 
-public class IndexModel : PageModel
+public class IndexModel(PublicSiteDataService publicSiteDataService) : PageModel
 {
-    private readonly ILogger<IndexModel> _logger;
+    public HomePageViewModel ViewModel { get; private set; } = new();
 
-    public IndexModel(ILogger<IndexModel> logger)
+    public async Task OnGetAsync()
     {
-        _logger = logger;
-    }
-
-    public void OnGet()
-    {
-
+        ViewModel = await publicSiteDataService.GetHomeAsync();
     }
 }

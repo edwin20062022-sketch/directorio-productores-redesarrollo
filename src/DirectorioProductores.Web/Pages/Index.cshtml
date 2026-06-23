@@ -1,10 +1,33 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Directorio de Productores";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="hero-block">
+    <div class="hero-block__banner">
+        <img src="@Model.ViewModel.BannerImagePath" alt="Red Consume Agro Chihuahua" />
+    </div>
+
+    <div class="cta-row">
+        @foreach (var cta in Model.ViewModel.Ctas)
+        {
+            <a class="cta-card @cta.CssClass" href="@cta.Url">
+                <img src="@cta.ImagePath" alt="@cta.Title" />
+            </a>
+        }
+    </div>
+</section>
+
+<section class="content-section">
+    <h1 class="section-title">Búsqueda por categoría</h1>
+
+    <div class="category-grid">
+        @foreach (var category in Model.ViewModel.Categories)
+        {
+            <a class="category-card @category.ThemeClass" asp-page="/Categorias/Index" asp-route-slug="@category.Slug">
+                <img class="category-card__image" src="@category.ImagePath" alt="@category.Name" />
+            </a>
+        }
+    </div>
+</section>

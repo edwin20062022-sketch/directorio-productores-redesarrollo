@@ -1,0 +1,44 @@
+@page "/proveedores"
+@model ProveedoresModel
+@{
+    ViewData["Title"] = "Encuentra proveedores locales";
+}
+
+<section class="content-section content-section--tight">
+    <div class="page-hero page-hero--wide">
+        <img src="@Model.ViewModel.HeroImagePath" alt="Encuentra proveedores locales" />
+        <div class="page-hero__overlay">ENCUENTRA PROVEEDORES LOCALES</div>
+    </div>
+
+    <div class="table-shell">
+        <div class="table-shell__scroll">
+            <table class="producer-table">
+                <thead>
+                    <tr>
+                        <th>Productor</th>
+                        <th>Marca</th>
+                        <th>Categoría</th>
+                        <th>Descripción</th>
+                        <th>Teléfono</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.ViewModel.Rows)
+                    {
+                        <tr>
+                            <td data-label="Productor">@row.ProducerName</td>
+                            <td data-label="Marca">@row.Brand</td>
+                            <td data-label="Categoría">@row.CategoryName</td>
+                            <td data-label="Descripción">@row.Description</td>
+                            <td data-label="Teléfono">@row.PhoneDisplay</td>
+                            <td data-label="Ver más">
+                                <a class="action-button" asp-page="/Productores/Index" asp-route-legacyId="@row.LegacyId">VER MÁS</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
