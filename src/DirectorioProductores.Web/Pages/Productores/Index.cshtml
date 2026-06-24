@@ -15,6 +15,15 @@
 }
 else
 {
+    var galleryImages = Model.ViewModel.Images.Take(3).ToList();
+    var galleryClass = galleryImages.Count switch
+    {
+        0 => "gallery-grid--empty",
+        1 => "gallery-grid--single",
+        2 => "gallery-grid--double",
+        _ => "gallery-grid--mosaic"
+    };
+
     <section class="content-section content-section--tight">
         <div class="page-hero page-hero--category">
             <img src="@Model.ViewModel.BannerImagePath" alt="@Model.ViewModel.CategoryName" />
@@ -72,19 +81,35 @@ else
         <div class="section-row">
             <div>
                 <h2 class="section-subtitle">Galería de fotos</h2>
-                <div class="gallery-grid">
-                    @if (Model.ViewModel.Images.Count == 0)
+                <div class="gallery-grid @galleryClass">
+                    @if (galleryImages.Count == 0)
                     {
                         <div class="gallery-placeholder gallery-placeholder--large"></div>
-                        <div class="gallery-stack">
-                            <div class="gallery-placeholder"></div>
-                            <div class="gallery-placeholder"></div>
+                    }
+                    else if (galleryImages.Count == 1)
+                    {
+                        var image = galleryImages[0];
+                        <div class="gallery-frame gallery-frame--large">
+                            <img src="@image.Url" alt="@image.AltText" />
                         </div>
+                    }
+                    else if (galleryImages.Count == 2)
+                    {
+                        @foreach (var image in galleryImages)
+                        {
+                            <div class="gallery-frame">
+                                <img src="@image.Url" alt="@image.AltText" />
+                            </div>
+                        }
                     }
                     else
                     {
+                        var primaryImage = galleryImages[0];
+                        <div class="gallery-frame gallery-frame--large">
+                            <img src="@primaryImage.Url" alt="@primaryImage.AltText" />
+                        </div>
                         <div class="gallery-stack">
-                            @foreach (var image in Model.ViewModel.Images)
+                            @foreach (var image in galleryImages.Skip(1))
                             {
                                 <div class="gallery-frame">
                                     <img src="@image.Url" alt="@image.AltText" />

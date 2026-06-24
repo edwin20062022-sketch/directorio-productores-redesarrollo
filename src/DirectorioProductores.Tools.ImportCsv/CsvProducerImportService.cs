@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using CsvHelper;
 using CsvHelper.Configuration;
+using DirectorioProductores.Application.Catalog;
 using DirectorioProductores.Domain.Entities;
 using DirectorioProductores.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,14 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
         summary.RowsRead = rows.Count;
         batch.TotalRecords = rows.Count;
 
+        summary.CategoriesCreated += await EnsurePublicCategoriesAsync(cancellationToken);
+
+        var publicSlugs = PublicCategoryCatalog.Categories
+            .Select(category => category.Slug)
+            .ToArray();
+
         var categoryCache = await dbContext.Categories
+            .Where(category => category.IsActive && publicSlugs.Contains(category.Slug))
             .ToDictionaryAsync(category => category.Slug, cancellationToken);
 
         var columnValidationIssues = ValidateRequiredColumns(rows);
@@ -112,26 +120,24 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
             return result;
         }
 
-        var categorySlug = Slugify(categoryName);
-        if (!categoryCache.TryGetValue(categorySlug, out var category))
+        var legacyCategorySlug = Slugify(categoryName);
+        if (!PublicCategoryCatalog.TryGetByLegacySlug(legacyCategorySlug, out var publicCategory))
         {
-            category = new Category
-            {
-                Name = categoryName,
-                Slug = categorySlug,
-                Description = null,
-                IsActive = true,
-                CreatedAtUtc = DateTimeOffset.UtcNow,
-                UpdatedAtUtc = DateTimeOffset.UtcNow
-            };
+            AddIssue(batchId, row, legacyId, "UnmappedCategory", $"La categoria CSV '{categoryName}' no tiene mapeo publico configurado.");
+            result.IssuesFound++;
+            return result;
+        }
 
-            dbContext.Categories.Add(category);
-            categoryCache[categorySlug] = category;
-            result.CategoryCreated = true;
+        if (!categoryCache.TryGetValue(publicCategory.Slug, out var category))
+        {
+            AddIssue(batchId, row, legacyId, "MissingPublicCategory", $"No se encontro la categoria publica '{publicCategory.Slug}'.");
+            result.IssuesFound++;
+            return result;
         }
 
         var producer = await dbContext.Producers
             .Include(existing => existing.Images)
+                .ThenInclude(image => image.Asset)
             .Include(existing => existing.SocialLinks)
             .Include(existing => existing.ExternalLinks)
             .FirstOrDefaultAsync(existing => existing.LegacyId == legacyId, cancellationToken);
@@ -182,10 +188,85 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
             result.IssuesFound++;
         }
 
-        result.ImagesRegistered += await EnsureImagesAsync(producer, row, mediaRoot, legacyId, batchId, cancellationToken);
+        var imageImport = await EnsureImagesAsync(producer, row, mediaRoot, legacyId, batchId, cancellationToken);
+        result.ImagesRegistered += imageImport.ImagesRegistered;
+        result.IssuesFound += imageImport.IssuesFound;
 
         result.Imported = true;
         return result;
+    }
+
+    private async Task<int> EnsurePublicCategoriesAsync(CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var categories = (await dbContext.Categories.ToListAsync(cancellationToken))
+            .ToDictionary(category => category.Slug, StringComparer.OrdinalIgnoreCase);
+        var aliases = (await dbContext.CategoryAliases.ToListAsync(cancellationToken))
+            .ToDictionary(alias => alias.Slug, StringComparer.OrdinalIgnoreCase);
+        var publicSlugs = PublicCategoryCatalog.PublicSlugs;
+        var legacySlugs = PublicCategoryCatalog.LegacySlugs;
+        var created = 0;
+
+        foreach (var publicCategory in PublicCategoryCatalog.Categories)
+        {
+            if (!categories.TryGetValue(publicCategory.Slug, out var category))
+            {
+                category = new Category
+                {
+                    Name = publicCategory.Name,
+                    Slug = publicCategory.Slug,
+                    Description = null,
+                    IsActive = true,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
+                };
+
+                dbContext.Categories.Add(category);
+                categories[category.Slug] = category;
+                created++;
+            }
+            else
+            {
+                category.Name = publicCategory.Name;
+                category.IsActive = true;
+                category.UpdatedAtUtc = now;
+            }
+
+            foreach (var legacySlug in publicCategory.LegacySlugs.Where(legacySlug => !string.Equals(legacySlug, publicCategory.Slug, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!aliases.TryGetValue(legacySlug, out var alias))
+                {
+                    alias = new CategoryAlias
+                    {
+                        Category = category,
+                        Slug = legacySlug,
+                        IsActive = true,
+                        CreatedAtUtc = now,
+                        UpdatedAtUtc = now
+                    };
+
+                    dbContext.CategoryAliases.Add(alias);
+                    aliases[legacySlug] = alias;
+                    continue;
+                }
+
+                alias.Category = category;
+                alias.IsActive = true;
+                alias.UpdatedAtUtc = now;
+            }
+        }
+
+        foreach (var category in categories.Values)
+        {
+            if (legacySlugs.Contains(category.Slug) && !publicSlugs.Contains(category.Slug))
+            {
+                category.IsActive = false;
+                category.UpdatedAtUtc = now;
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return created;
     }
 
     private int EnsureExternalLink(Producer producer, string label, string? url, int displayOrder)
@@ -302,7 +383,7 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
         return 1;
     }
 
-    private async Task<int> EnsureImagesAsync(
+    private async Task<ImageImportResult> EnsureImagesAsync(
         Producer producer,
         ProducerCsvRow row,
         string mediaRoot,
@@ -310,8 +391,8 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
         int batchId,
         CancellationToken cancellationToken)
     {
-        var values = new[] { row.Imagen1, row.Imagen2, row.Imagen3, row.Imagen4 };
-        var registered = 0;
+        var result = new ImageImportResult();
+        var values = new[] { row.Imagen2, row.Imagen3, row.Imagen4 };
 
         for (var index = 0; index < values.Length; index++)
         {
@@ -322,28 +403,37 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
             }
 
             var fileName = ExtractFileName(rawValue);
+            if (ShouldIgnoreGalleryCandidate(fileName))
+            {
+                continue;
+            }
+
             var relativePath = Path.Combine("media", "imported", legacyId, $"{index + 1}_{fileName}");
+            var normalizedRelativePath = relativePath.Replace('\\', '/');
             var absolutePath = Path.Combine(mediaRoot, "imported", legacyId, $"{index + 1}_{fileName}");
+
+            if (producer.Images.Any(image => image.Asset.RelativePath == normalizedRelativePath))
+            {
+                continue;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
 
-            var sourcePath = ResolveSourceImagePath(rawValue);
+            var sourcePath = ResolveSourceImagePath(rawValue, mediaRoot);
             if (sourcePath is not null && File.Exists(sourcePath))
             {
                 File.Copy(sourcePath, absolutePath, overwrite: true);
             }
             else
             {
-                AddIssue(batchId, row, legacyId, "MissingImageSource", $"No se encontró la imagen fuente '{rawValue}'.");
-            }
-
-            if (producer.Images.Any(image => image.Asset.RelativePath == relativePath))
-            {
+                AddIssue(batchId, row, legacyId, "MissingImageSource", $"No se encontro la imagen real de galeria '{rawValue}'.");
+                result.IssuesFound++;
                 continue;
             }
 
             var asset = new Asset
             {
-                RelativePath = relativePath.Replace('\\', '/'),
+                RelativePath = normalizedRelativePath,
                 FileName = fileName,
                 AssetKind = "image",
                 AltText = producer.Name,
@@ -366,11 +456,11 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
             };
 
             producer.Images.Add(producerImage);
-            registered++;
+            result.ImagesRegistered++;
         }
 
         await Task.CompletedTask.WaitAsync(cancellationToken);
-        return registered;
+        return result;
     }
 
     private void AddIssue(int batchId, ProducerCsvRow row, string? legacyId, string code, string message)
@@ -562,8 +652,21 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
             row.Whatsapp);
     }
 
-    private static string? ResolveSourceImagePath(string rawValue)
+    private static string? ResolveSourceImagePath(string rawValue, string mediaRoot)
     {
+        if (rawValue.StartsWith("/media/", StringComparison.OrdinalIgnoreCase))
+        {
+            var wwwroot = Directory.GetParent(mediaRoot)?.FullName;
+            if (wwwroot is not null)
+            {
+                var localPublicPath = Path.Combine(wwwroot, rawValue.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(localPublicPath))
+                {
+                    return localPublicPath;
+                }
+            }
+        }
+
         if (Uri.TryCreate(rawValue, UriKind.Absolute, out var uri) && uri.IsFile)
         {
             return uri.LocalPath;
@@ -580,5 +683,16 @@ internal sealed class CsvProducerImportService(ApplicationDbContext dbContext)
         }
 
         return null;
+    }
+
+    private static bool ShouldIgnoreGalleryCandidate(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return true;
+        }
+
+        return string.Equals(fileName, "Fondo-gris.png", StringComparison.OrdinalIgnoreCase)
+            || PublicCategoryCatalog.IsKnownCategoryBannerFileName(fileName);
     }
 }

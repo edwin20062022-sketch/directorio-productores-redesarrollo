@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\DirectorioProductores.Application\DirectorioProductores.Application.csproj" />
     <ProjectReference Include="..\DirectorioProductores.Domain\DirectorioProductores.Domain.csproj" />
     <ProjectReference Include="..\DirectorioProductores.Infrastructure\DirectorioProductores.Infrastructure.csproj" />
   </ItemGroup>

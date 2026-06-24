@@ -80,3 +80,10 @@ internal sealed class ImportRowResult
 
     public int IssuesFound { get; set; }
 }
+
+internal sealed class ImageImportResult
+{
+    public int ImagesRegistered { get; set; }
+
+    public int IssuesFound { get; set; }
+}

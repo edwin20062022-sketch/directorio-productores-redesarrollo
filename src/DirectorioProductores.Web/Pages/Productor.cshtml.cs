@@ -14,14 +14,10 @@ public class ProducerLegacyRedirectModel(ApplicationDbContext dbContext) : PageM
             return NotFound();
         }
 
-        if (string.Equals(id, "prod-001", StringComparison.OrdinalIgnoreCase))
-        {
-            return RedirectToPage("/Productores/Index", new { legacyId = "prod-001" });
-        }
-
+        var normalizedLegacyId = id.Trim();
         var producer = await dbContext.Producers
             .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.LegacyId == id);
+            .FirstOrDefaultAsync(item => item.LegacyId == normalizedLegacyId && item.IsActive);
 
         if (producer is null)
         {

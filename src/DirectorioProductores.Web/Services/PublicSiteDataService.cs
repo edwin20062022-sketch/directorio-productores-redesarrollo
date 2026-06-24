@@ -1,53 +1,42 @@
-using System.Globalization;
+using DirectorioProductores.Application.Catalog;
 using DirectorioProductores.Domain.Entities;
 using DirectorioProductores.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 
 namespace DirectorioProductores.Web.Services;
 
-public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
+public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostEnvironment hostEnvironment)
 {
-    private static readonly IReadOnlyList<VisualCategoryDefinition> FallbackCategories =
-    [
-        new("bebidas-artesanales", "BEBIDAS ARTESANALES", "/media/assets/categorias-home/bebidas-artesanales.jpg", "/media/assets/banners-categorías/bebidas-artesanales.png", "theme-blue", "/media/assets/banners-categorías/bebidas-artesanales.png", ["SOTOL ARTESANAL", "CREMA DE SOTOL", "CREMAS DE COÑAC", "VINO DE MIEL", "VINO", "VINAGRE DE MANZANA", "SIDRA ARTESANAL"]),
-        new("carnicos-embutidos", "CÁRNICOS Y EMBUTIDOS", "/media/assets/categorias-home/carnicos-embutidos.jpg", "/media/assets/banners-categorías/carnicos-embutidos.png", "theme-pink", "/media/assets/banners-categorías/carnicos-embutidos.png", ["CARNE SECA", "CHORIZO", "SALCHICHA", "CECINA"]),
-        new("lacteos-derivados", "LÁCTEOS Y DERIVADOS", "/media/assets/categorias-home/lacteos-derivados.jpg", "/media/assets/banners-categorías/lacteos-derivados.png", "theme-purple", "/media/assets/banners-categorías/lacteos-derivados.png", ["QUESO", "CREMA", "YOGURT", "MANTEQUILLA"]),
-        new("frutos-secos-nueces", "FRUTOS SECOS, NUECES Y DERIVADOS", "/media/assets/categorias-home/frutos-secos-nueces.jpg", "/media/assets/banners-categorías/frutos-secos-nueces.png", "theme-pink", "/media/assets/banners-categorías/frutos-secos-nueces.png", ["NUEZ", "PACANA", "FRUTAS SECAS"]),
-        new("miel-colmena", "MIEL Y PRODUCTOS DE COLMENA", "/media/assets/categorias-home/miel-colmena.jpg", "/media/assets/banners-categorías/miel-colmena.png", "theme-purple", "/media/assets/banners-categorías/miel-colmena.png", ["MIEL", "PROPÓLEO", "POLEN", "JARABES"]),
-        new("conservas-dulceria", "CONSERVAS, ENVASADOS Y DULCERÍA REGIONAL", "/media/assets/categorias-home/conservas-dulceria.jpg", "/media/assets/banners-categorías/conservas-dulceria.png", "theme-yellow", "/media/assets/banners-categorías/conservas-dulceria.png", ["CONSERVAS", "DULCES", "MERMELADAS"]),
-        new("panaderia-reposteria", "PANADERÍA Y REPOSTERÍA", "/media/assets/categorias-home/panaderia-reposteria.jpg", "/media/assets/banners-categorías/panaderia-reposteria.png", "theme-yellow", "/media/assets/banners-categorías/panaderia-reposteria.png", ["PAN", "PASTELES", "GALLETAS", "REPOSTERÍA"]),
-        new("salsas-condimentos", "SALSAS Y CONDIMENTOS", "/media/assets/categorias-home/salsas-condimentos.jpg", "/media/assets/banners-categorías/salsas-condimentos.png", "theme-blue", "/media/assets/banners-categorías/salsas-condimentos.png", ["SALSA MACHA", "SALSAS", "CONDIMENTOS", "ADEREZOS"]),
-        new("productos-naturales-belleza", "PRODUCTOS NATURALES Y DE BELLEZA", "/media/assets/categorias-home/productos-naturales-belleza.jpg", "/media/assets/banners-categorías/productos-naturales-belleza.png", "theme-pink", "/media/assets/banners-categorías/productos-naturales-belleza.png", ["JABONES", "CREMAS", "ACEITES", "COSMÉTICA"]),
-        new("artesanias-accesorios", "ARTESANÍAS Y ACCESORIOS REGIONALES", "/media/assets/categorias-home/artesanias-accesorios.png", "/media/assets/banners-categorías/artesanias-accesorios.png", "theme-purple", "/media/assets/banners-categorías/artesanias-accesorios.png", ["ARTESANÍAS", "ACCESORIOS", "REGIONAL"]),
-        new("harinas-polvos-granos", "HARINAS, POLVOS Y GRANOS", "/media/assets/categorias-home/harinas-polvos-granos.jpg", "/media/assets/banners-categorías/harinas-polvos-granos.png", "theme-yellow", "/media/assets/banners-categorías/harinas-polvos-granos.png", ["HARINAS", "GRANOS", "SEMILLAS"]),
-        new("otros-productos-servicios", "OTROS PRODUCTOS Y SERVICIOS", "/media/assets/categorias-home/otros-productos-servicios.jpg", "/media/assets/banners-categorías/otros-productos-servicios.png", "theme-blue", "/media/assets/banners-categorías/otros-productos-servicios.png", ["PRODUCTOS", "SERVICIOS", "OTROS"])
-    ];
-
     private static readonly IReadOnlyList<VisualCtaDefinition> Ctas =
     [
-        new("ENCUENTRA PROVEEDORES LOCALES", "/proveedores", "/media/assets/cta/encuentra-proveedores-locales.png", "cta-blue"),
-        new("ÚNETE A LA RED CONSUME AGRO", "#", "/media/assets/cta/unete-red-consume-agro.png", "cta-purple"),
-        new("CONTÁCTANOS", "#", "/media/assets/cta/contactanos.png", "cta-gray")
+        new("ENCUENTRA PROVEEDORES LOCALES", "/proveedores", "/media/assets/cta/encuentra-proveedores-locales.jpg", "cta-blue"),
+        new("ÚNETE A LA RED CONSUME AGRO", "#", "/media/assets/cta/unete-red-consume-agro.jpg", "cta-purple"),
+        new("CONTÁCTANOS", "#", "/media/assets/cta/contactanos.jpg", "cta-gray")
     ];
+
+    private bool CanUseDevelopmentFallback => hostEnvironment.IsDevelopment();
 
     public async Task<HomePageViewModel> GetHomeAsync()
     {
-        List<VisualCategoryDefinition> categories;
+        List<CategoryCardViewModel> categories;
 
         try
         {
             categories = await LoadVisibleCategoriesAsync();
         }
-        catch
+        catch when (CanUseDevelopmentFallback)
         {
-            categories = FallbackCategories.ToList();
+            categories = PublicCategoryCatalog.Categories
+                .Select(category => MapCategoryCard(category))
+                .ToList();
         }
 
         return new HomePageViewModel
         {
             BannerImagePath = "/media/assets/banner-home/banner-home-red-consume-agro.jpg",
             Ctas = Ctas.ToList(),
-            Categories = categories.Select(MapCategoryCard).ToList()
+            Categories = categories
         };
     }
 
@@ -75,12 +64,12 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
                 })
                 .ToListAsync();
         }
-        catch
+        catch when (CanUseDevelopmentFallback)
         {
-            rows = [];
+            rows = GetFallbackProveedores();
         }
 
-        if (rows.Count == 0)
+        if (rows.Count == 0 && CanUseDevelopmentFallback)
         {
             rows = GetFallbackProveedores();
         }
@@ -95,69 +84,69 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
     public async Task<CategoryPageViewModel?> GetCategoryAsync(string slug)
     {
         Category? category;
+
         try
         {
             category = await ResolveCategoryAsync(slug);
         }
-        catch
+        catch when (CanUseDevelopmentFallback)
         {
             category = null;
         }
 
-        var fallback = FindFallbackCategory(slug);
+        var visualCategory = category is null
+            ? PublicCategoryCatalog.FindBySlugOrAlias(slug)
+            : PublicCategoryCatalog.FindBySlug(category.Slug);
 
-        if (category is null && fallback is null)
+        if (category is null && (!CanUseDevelopmentFallback || visualCategory is null))
         {
             return null;
         }
 
-        var resolvedSlug = category?.Slug ?? fallback!.Slug;
-        List<ProducerListRowViewModel> rows;
-
-        try
+        if (visualCategory is null)
         {
-            rows = await dbContext.Producers
-                .AsNoTracking()
-                .Include(producer => producer.Category)
-                .Where(producer => producer.IsActive && (producer.Category.Slug == resolvedSlug || producer.Category.Aliases.Any(alias => alias.Slug == resolvedSlug)))
-                .OrderBy(producer => producer.DisplayOrder)
-                .ThenBy(producer => producer.Name)
-                .Select(producer => new ProducerListRowViewModel
-                {
-                    LegacyId = producer.LegacyId,
-                    ProducerName = producer.Name,
-                    Brand = producer.Brand ?? string.Empty,
-                    CategoryName = producer.Category.Name,
-                    Description = producer.ShortDescription ?? producer.Description ?? producer.LongDescription ?? string.Empty,
-                    PhoneDisplay = producer.PhonePublic ?? string.Empty,
-                    Url = $"/productores/{producer.LegacyId}"
-                })
-                .ToListAsync();
-        }
-        catch
-        {
-            rows = [];
+            return null;
         }
 
-        if (rows.Count == 0)
+        var rows = new List<ProducerListRowViewModel>();
+        if (category is not null)
         {
-            rows = GetFallbackCategoryRows(resolvedSlug);
+            try
+            {
+                rows = await dbContext.Producers
+                    .AsNoTracking()
+                    .Where(producer => producer.IsActive && producer.CategoryId == category.Id)
+                    .OrderBy(producer => producer.DisplayOrder)
+                    .ThenBy(producer => producer.Name)
+                    .Select(producer => new ProducerListRowViewModel
+                    {
+                        LegacyId = producer.LegacyId,
+                        ProducerName = producer.Name,
+                        Brand = producer.Brand ?? string.Empty,
+                        CategoryName = category.Name,
+                        Description = producer.ShortDescription ?? producer.Description ?? producer.LongDescription ?? string.Empty,
+                        PhoneDisplay = producer.PhonePublic ?? string.Empty,
+                        Url = $"/productores/{producer.LegacyId}"
+                    })
+                    .ToListAsync();
+            }
+            catch when (CanUseDevelopmentFallback)
+            {
+                rows = [];
+            }
         }
 
-        var display = category?.Name ?? fallback!.Name;
-        var chips = (category?.Slug ?? fallback!.Slug) switch
+        if (rows.Count == 0 && CanUseDevelopmentFallback)
         {
-            "bebidas-artesanales" => fallback!.Chips,
-            "salsas-condimentos" => fallback!.Chips,
-            _ => fallback!.Chips
-        };
+            rows = GetFallbackCategoryRows(visualCategory.Slug);
+        }
 
         return new CategoryPageViewModel
         {
-            Slug = resolvedSlug,
-            CategoryName = display,
-            BannerImagePath = fallback!.BannerPath,
-            Chips = chips.Select((label, index) => new ChipViewModel
+            Slug = visualCategory.Slug,
+            CategoryName = category?.Name ?? visualCategory.Name,
+            BannerImagePath = visualCategory.BannerImagePath,
+            Chips = visualCategory.Chips.Select((label, index) => new ChipViewModel
             {
                 Label = label,
                 ThemeClass = ThemeClassByIndex(index)
@@ -179,69 +168,88 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
                     .ThenInclude(image => image.Asset)
                 .Include(item => item.SocialLinks)
                 .Include(item => item.ExternalLinks)
-                .FirstOrDefaultAsync(item => item.LegacyId == legacyId);
+                .FirstOrDefaultAsync(item => item.LegacyId == legacyId && item.IsActive);
         }
-        catch
+        catch when (CanUseDevelopmentFallback)
         {
             producer = null;
         }
 
         if (producer is null)
         {
-            return legacyId == "prod-001" ? GetFallbackProducer() : null;
+            return CanUseDevelopmentFallback && legacyId == "prod-001" ? GetFallbackProducer() : null;
         }
 
-        var category = FindFallbackCategory(producer.Category.Slug) ?? FindFallbackCategory("salsas-condimentos")!;
+        var category = PublicCategoryCatalog.FindBySlug(producer.Category.Slug)
+            ?? PublicCategoryCatalog.FindBySlug("otros-productos-servicios")!;
+
         return MapProducerDetail(producer, category);
     }
 
-    private async Task<List<VisualCategoryDefinition>> LoadVisibleCategoriesAsync()
+    private async Task<List<CategoryCardViewModel>> LoadVisibleCategoriesAsync()
     {
         var categories = await dbContext.Categories
             .AsNoTracking()
             .Where(category => category.IsActive)
-            .OrderBy(category => category.Id)
             .ToListAsync();
 
         if (categories.Count == 0)
         {
-            return FallbackCategories.ToList();
+            return CanUseDevelopmentFallback
+                ? PublicCategoryCatalog.Categories.Select(category => MapCategoryCard(category)).ToList()
+                : [];
         }
 
-        return categories.Select(category => FindFallbackCategory(category.Slug) ?? new VisualCategoryDefinition(category.Slug, category.Name.ToUpperInvariant(), $"/media/assets/categorias-home/{category.Slug}.jpg", $"/media/assets/banners-categorías/{category.Slug}.png", ThemeClassByIndex(category.Id), $"/media/assets/banners-categorías/{category.Slug}.png", [category.Name.ToUpperInvariant()])).ToList();
+        var categoriesBySlug = categories.ToDictionary(category => category.Slug, StringComparer.OrdinalIgnoreCase);
+
+        return PublicCategoryCatalog.Categories
+            .Where(category => categoriesBySlug.ContainsKey(category.Slug))
+            .Select(category =>
+            {
+                var dbCategory = categoriesBySlug[category.Slug];
+                return MapCategoryCard(category, dbCategory.Name);
+            })
+            .ToList();
     }
 
     private async Task<Category?> ResolveCategoryAsync(string slug)
     {
-        var normalized = NormalizeSlug(slug);
-        return await dbContext.Categories
+        var normalized = PublicCategoryCatalog.NormalizeSlug(slug);
+
+        var category = await dbContext.Categories
             .AsNoTracking()
-            .Include(category => category.Aliases)
-            .FirstOrDefaultAsync(category => category.Slug == normalized || category.Aliases.Any(alias => alias.Slug == normalized));
+            .Include(item => item.Aliases.Where(alias => alias.IsActive))
+            .FirstOrDefaultAsync(item =>
+                item.IsActive
+                && (item.Slug == normalized || item.Aliases.Any(alias => alias.IsActive && alias.Slug == normalized)));
+
+        if (category?.Aliases.Any(alias => string.Equals(alias.Slug, normalized, StringComparison.OrdinalIgnoreCase)) == true)
+        {
+            return category;
+        }
+
+        return category;
     }
 
-    private static VisualCategoryDefinition? FindFallbackCategory(string slug)
-        => FallbackCategories.FirstOrDefault(category => string.Equals(category.Slug, NormalizeSlug(slug), StringComparison.OrdinalIgnoreCase));
-
-    private static CategoryCardViewModel MapCategoryCard(VisualCategoryDefinition category)
+    private static CategoryCardViewModel MapCategoryCard(PublicCategoryDefinition category, string? nameOverride = null)
     {
         return new CategoryCardViewModel
         {
-            Name = category.Name,
+            Name = nameOverride ?? category.Name,
             Slug = category.Slug,
-            ImagePath = category.ImagePath,
+            ImagePath = category.HomeImagePath,
             ThemeClass = category.ThemeClass
         };
     }
 
     private static ProducerDetailViewModel GetFallbackProducer()
     {
-        var category = FindFallbackCategory("salsas-condimentos")!;
+        var category = PublicCategoryCatalog.FindBySlug("salsas-condimentos")!;
         return new ProducerDetailViewModel
         {
             Slug = category.Slug,
             CategoryName = category.Name,
-            BannerImagePath = category.BannerPath,
+            BannerImagePath = category.BannerImagePath,
             ProducerName = "RUBÍ NEREIDA SOTELO MENDÍVIL",
             Brand = "ABUELA MACHA",
             Description = "SALSAS MACHA EN DISTINTOS NIVELES DE PICOR Y SABORES FRUTALES.",
@@ -261,13 +269,13 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
         };
     }
 
-    private static ProducerDetailViewModel MapProducerDetail(Producer producer, VisualCategoryDefinition category)
+    private static ProducerDetailViewModel MapProducerDetail(Producer producer, PublicCategoryDefinition category)
     {
         return new ProducerDetailViewModel
         {
             Slug = category.Slug,
-            CategoryName = category.Name,
-            BannerImagePath = category.BannerPath,
+            CategoryName = producer.Category.Name,
+            BannerImagePath = category.BannerImagePath,
             ProducerName = producer.Name,
             Brand = producer.Brand ?? string.Empty,
             Description = producer.ShortDescription ?? producer.Description ?? producer.LongDescription ?? string.Empty,
@@ -279,7 +287,9 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
             WhatsappDisplay = producer.Whatsapp,
             WhatsappLink = string.IsNullOrWhiteSpace(producer.Whatsapp) ? null : $"https://wa.me/{OnlyDigits(producer.Whatsapp)}",
             Images = producer.Images
+                .Where(image => image.IsActive && image.Asset.IsActive)
                 .OrderBy(image => image.DisplayOrder)
+                .Take(3)
                 .Select(image => new ProducerImageViewModel
                 {
                     Url = image.Asset.RelativePath.StartsWith("/", StringComparison.Ordinal) ? image.Asset.RelativePath : $"/{image.Asset.RelativePath}",
@@ -288,6 +298,7 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
                 })
                 .ToList(),
             SocialLinks = producer.SocialLinks
+                .Where(link => link.IsActive)
                 .OrderBy(link => link.DisplayOrder)
                 .Select(link => new SocialLinkViewModel
                 {
@@ -298,6 +309,7 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
                 .Where(link => !string.IsNullOrWhiteSpace(link.IconPath))
                 .ToList(),
             ExternalLinks = producer.ExternalLinks
+                .Where(link => link.IsActive)
                 .OrderBy(link => link.DisplayOrder)
                 .Select(link => new ExternalLinkViewModel
                 {
@@ -327,7 +339,7 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
                 LegacyId = "prod-002",
                 ProducerName = "ANA VIRGINIA ROCHA CARRILLO",
                 Brand = "GOLDEN PECANS",
-                CategoryName = "NUEZ Y DERIVADOS",
+                CategoryName = "FRUTOS SECOS, NUECES Y DERIVADOS",
                 Description = "PRODUCTOS ARTESANALES DERIVADOS DE NUEZ Y HOJA DE NOGAL.",
                 PhoneDisplay = "6145159396",
                 Url = "/productores/prod-002"
@@ -367,9 +379,6 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
             _ => "theme-yellow"
         };
 
-    private static string NormalizeSlug(string slug)
-        => slug.Trim().ToLowerInvariant();
-
     private static string SocialIconPath(string platform)
         => platform.ToLowerInvariant() switch
         {
@@ -381,8 +390,6 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext)
     private static string OnlyDigits(string value)
         => new(value.Where(char.IsDigit).ToArray());
 }
-
-public sealed record VisualCategoryDefinition(string Slug, string Name, string ImagePath, string BannerPath, string ThemeClass, string BannerIconPath, IReadOnlyList<string> Chips);
 
 public sealed class HomePageViewModel
 {
