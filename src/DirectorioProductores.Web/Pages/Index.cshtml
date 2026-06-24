@@ -25,7 +25,7 @@
     <div class="category-grid">
         @foreach (var category in Model.ViewModel.Categories)
         {
-            <a class="category-card @category.ThemeClass" asp-page="/Categorias/Index" asp-route-slug="@category.Slug">
+            <a class="category-card @category.ThemeClass category-card--@category.Slug" asp-page="/Categorias/Index" asp-route-slug="@category.Slug">
                 <img class="category-card__image" src="@category.ImagePath" alt="@category.Name" />
             </a>
         }
