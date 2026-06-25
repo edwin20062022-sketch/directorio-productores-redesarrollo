@@ -330,6 +330,15 @@ img {
   margin-top: 34px;
 }
 
+.section-row--gallery-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.section-row--share-only {
+  grid-template-columns: minmax(0, 280px);
+  justify-content: end;
+}
+
 .gallery-grid {
   display: grid;
   gap: 18px;
@@ -389,7 +398,7 @@ img {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 10px 0 24px;
+  margin: 10px 0 0;
 }
 
 .social-links img {

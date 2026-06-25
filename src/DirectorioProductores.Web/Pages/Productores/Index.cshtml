@@ -16,12 +16,22 @@
 else
 {
     var galleryImages = Model.ViewModel.Images.Take(3).ToList();
+    var socialLinks = Model.ViewModel.SocialLinks
+        .Where(link => !string.IsNullOrWhiteSpace(link.Url) && link.Url != "#" && !string.IsNullOrWhiteSpace(link.IconPath))
+        .ToList();
+    var hasGallery = galleryImages.Count > 0;
+    var hasSocialLinks = socialLinks.Count > 0;
     var galleryClass = galleryImages.Count switch
     {
-        0 => "gallery-grid--empty",
         1 => "gallery-grid--single",
         2 => "gallery-grid--double",
         _ => "gallery-grid--mosaic"
+    };
+    var sectionRowClass = (hasGallery, hasSocialLinks) switch
+    {
+        (true, false) => "section-row section-row--gallery-only",
+        (false, true) => "section-row section-row--share-only",
+        _ => "section-row"
     };
 
     <section class="content-section content-section--tight">
@@ -78,15 +88,15 @@ else
             </div>
         </div>
 
-        <div class="section-row">
-            <div>
+        @if (hasGallery || hasSocialLinks)
+        {
+            <div class="@sectionRowClass">
+                @if (hasGallery)
+                {
+                    <div>
                 <h2 class="section-subtitle">Galería de fotos</h2>
                 <div class="gallery-grid @galleryClass">
-                    @if (galleryImages.Count == 0)
-                    {
-                        <div class="gallery-placeholder gallery-placeholder--large"></div>
-                    }
-                    else if (galleryImages.Count == 1)
+                    @if (galleryImages.Count == 1)
                     {
                         var image = galleryImages[0];
                         <div class="gallery-frame gallery-frame--large">
@@ -117,35 +127,25 @@ else
                             }
                         </div>
                     }
-                </div>
-            </div>
+                        </div>
+                    </div>
+                }
 
-            <div class="share-block">
-                <div class="share-block__label">Compartir:</div>
-                <div class="social-links">
-                    @foreach (var link in Model.ViewModel.SocialLinks)
-                    {
-                        <a href="@link.Url" target="_blank" rel="noreferrer">
-                            <img src="@link.IconPath" alt="@link.Label" />
-                        </a>
-                    }
-                </div>
-
-                <div class="contact-list">
-                    @if (!string.IsNullOrWhiteSpace(Model.ViewModel.PhoneLink))
-                    {
-                        <a href="@Model.ViewModel.PhoneLink">@Model.ViewModel.PhoneDisplay</a>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.ViewModel.Email))
-                    {
-                        <a href="mailto:@Model.ViewModel.Email">@Model.ViewModel.Email</a>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.ViewModel.WhatsappLink))
-                    {
-                        <a href="@Model.ViewModel.WhatsappLink" target="_blank" rel="noreferrer">WhatsApp</a>
-                    }
-                </div>
+                @if (hasSocialLinks)
+                {
+                    <div class="share-block">
+                        <div class="share-block__label">Compartir:</div>
+                        <div class="social-links">
+                            @foreach (var link in socialLinks)
+                            {
+                                <a href="@link.Url" target="_blank" rel="noreferrer">
+                                    <img src="@link.IconPath" alt="@link.Label" />
+                                </a>
+                            }
+                        </div>
+                    </div>
+                }
             </div>
-        </div>
+        }
     </section>
 }
