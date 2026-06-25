@@ -702,6 +702,71 @@ img {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  /* Evitar scroll horizontal en tarjetas móviles */
+  .table-shell__scroll {
+    overflow-x: hidden;
+  }
+
+  .producer-table tbody tr {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  .producer-table td {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* Labels en bloque para mejor wrap */
+  .producer-table td[data-label]::before {
+    display: block;
+    margin-right: 0;
+    margin-bottom: 4px;
+  }
+
+  /* Ocultar label externo "Ver más:" — el botón ya dice VER MÁS */
+  .producer-table td[data-label="Ver más"]::before {
+    content: none;
+    display: none;
+  }
+
+  .producer-table td[data-label="Ver más"] {
+    padding-top: 4px;
+  }
+
+  /* Botón VER MÁS a ancho completo, una sola línea */
+  .producer-table .action-button {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 450px) {
+  /* Banner de categoría: proporción real, sin recorte ni altura fija */
+  .page-hero.page-hero--category {
+    height: auto;
+  }
+
+  .page-hero.page-hero--category img {
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  /* Refuerzo en pantallas muy estrechas */
+  .content-section {
+    box-sizing: border-box;
+  }
 }
 
 @media print {
