@@ -19,19 +19,18 @@ else
     var socialLinks = Model.ViewModel.SocialLinks
         .Where(link => !string.IsNullOrWhiteSpace(link.Url) && link.Url != "#" && !string.IsNullOrWhiteSpace(link.IconPath))
         .ToList();
+    var instagramLink = socialLinks.FirstOrDefault(link => string.Equals(link.Label, "Instagram", System.StringComparison.OrdinalIgnoreCase));
+    var currentUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}";
+    var encodedCurrentUrl = System.Uri.EscapeDataString(currentUrl);
+    var encodedTitle = System.Uri.EscapeDataString(Model.ViewModel.ProducerName);
+    var facebookShareUrl = $"https://www.facebook.com/sharer/sharer.php?u={encodedCurrentUrl}";
+    var twitterShareUrl = $"https://twitter.com/intent/tweet?url={encodedCurrentUrl}&text={encodedTitle}";
     var hasGallery = galleryImages.Count > 0;
-    var hasSocialLinks = socialLinks.Count > 0;
     var galleryClass = galleryImages.Count switch
     {
         1 => "gallery-grid--single",
         2 => "gallery-grid--double",
         _ => "gallery-grid--mosaic"
-    };
-    var sectionRowClass = (hasGallery, hasSocialLinks) switch
-    {
-        (true, false) => "section-row section-row--gallery-only",
-        (false, true) => "section-row section-row--share-only",
-        _ => "section-row"
     };
 
     <section class="content-section content-section--tight">
@@ -86,63 +85,70 @@ else
                     <p>No disponible</p>
                 }
             </div>
+            <div class="details-card producer-actions-card">
+                <div class="producer-detail-actions">
+                    <div class="producer-share-actions">
+                        <span class="producer-share-actions__label">Compartir:</span>
+                        <div class="producer-share-actions__icons">
+                            <a class="producer-share-icon" href="@facebookShareUrl" target="_blank" rel="noopener noreferrer" aria-label="Compartir en Facebook">
+                                <img src="/media/assets/iconos/facebook.png" alt="" />
+                            </a>
+                            <a class="producer-share-icon" href="@twitterShareUrl" target="_blank" rel="noopener noreferrer" aria-label="Compartir en X">
+                                <img src="/media/assets/iconos/X.png" alt="" />
+                            </a>
+                            @if (instagramLink is not null)
+                            {
+                                <a class="producer-share-icon" href="@instagramLink.Url" target="_blank" rel="noopener noreferrer" aria-label="Ver Instagram de @Model.ViewModel.ProducerName">
+                                    <img src="/media/assets/iconos/instagram.png" alt="" />
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="producer-share-icon producer-share-icon--inactive" role="img" aria-label="Instagram no disponible" title="Instagram no disponible">
+                                    <img src="/media/assets/iconos/instagram.png" alt="" />
+                                </span>
+                            }
+                        </div>
+                    </div>
+
+                    <button class="producer-print-action" type="button" onclick="window.print()">Imprimir</button>
+                </div>
+            </div>
         </div>
 
-        @if (hasGallery || hasSocialLinks)
+        @if (hasGallery)
         {
-            <div class="@sectionRowClass">
-                @if (hasGallery)
+            <h2 class="producer-gallery-title producer-gallery-title--standalone">Galería de fotos</h2>
+            <div class="gallery-grid @galleryClass">
+                @if (galleryImages.Count == 1)
                 {
-                    <div>
-                <h2 class="section-subtitle">Galería de fotos</h2>
-                <div class="gallery-grid @galleryClass">
-                    @if (galleryImages.Count == 1)
+                    var image = galleryImages[0];
+                    <div class="gallery-frame gallery-frame--large">
+                        <img src="@image.Url" alt="@image.AltText" />
+                    </div>
+                }
+                else if (galleryImages.Count == 2)
+                {
+                    @foreach (var image in galleryImages)
                     {
-                        var image = galleryImages[0];
-                        <div class="gallery-frame gallery-frame--large">
+                        <div class="gallery-frame">
                             <img src="@image.Url" alt="@image.AltText" />
                         </div>
                     }
-                    else if (galleryImages.Count == 2)
-                    {
-                        @foreach (var image in galleryImages)
+                }
+                else
+                {
+                    var primaryImage = galleryImages[0];
+                    <div class="gallery-frame gallery-frame--large">
+                        <img src="@primaryImage.Url" alt="@primaryImage.AltText" />
+                    </div>
+                    <div class="gallery-stack">
+                        @foreach (var image in galleryImages.Skip(1))
                         {
                             <div class="gallery-frame">
                                 <img src="@image.Url" alt="@image.AltText" />
                             </div>
                         }
-                    }
-                    else
-                    {
-                        var primaryImage = galleryImages[0];
-                        <div class="gallery-frame gallery-frame--large">
-                            <img src="@primaryImage.Url" alt="@primaryImage.AltText" />
-                        </div>
-                        <div class="gallery-stack">
-                            @foreach (var image in galleryImages.Skip(1))
-                            {
-                                <div class="gallery-frame">
-                                    <img src="@image.Url" alt="@image.AltText" />
-                                </div>
-                            }
-                        </div>
-                    }
-                        </div>
-                    </div>
-                }
-
-                @if (hasSocialLinks)
-                {
-                    <div class="share-block">
-                        <div class="share-block__label">Compartir:</div>
-                        <div class="social-links">
-                            @foreach (var link in socialLinks)
-                            {
-                                <a href="@link.Url" target="_blank" rel="noreferrer">
-                                    <img src="@link.IconPath" alt="@link.Label" />
-                                </a>
-                            }
-                        </div>
                     </div>
                 }
             </div>
