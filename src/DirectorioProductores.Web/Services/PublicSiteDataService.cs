@@ -298,12 +298,12 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
                 })
                 .ToList(),
             SocialLinks = producer.SocialLinks
-                .Where(link => link.IsActive)
+                .Where(link => link.IsActive && IsUsableSocialUrl(link.Url))
                 .OrderBy(link => link.DisplayOrder)
                 .Select(link => new SocialLinkViewModel
                 {
-                    Label = link.Platform,
-                    Url = link.Url,
+                    Label = link.Platform.Trim(),
+                    Url = link.Url.Trim(),
                     IconPath = SocialIconPath(link.Platform)
                 })
                 .Where(link => !string.IsNullOrWhiteSpace(link.IconPath))
@@ -380,12 +380,23 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         };
 
     private static string SocialIconPath(string platform)
-        => platform.ToLowerInvariant() switch
+        => platform.Trim().ToLowerInvariant() switch
         {
             "facebook" => "/media/assets/iconos/facebook.png",
             "instagram" => "/media/assets/iconos/instagram.png",
             _ => string.Empty
         };
+
+    private static bool IsUsableSocialUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || url == "#")
+        {
+            return false;
+        }
+
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
 
     private static string OnlyDigits(string value)
         => new(value.Where(char.IsDigit).ToArray());

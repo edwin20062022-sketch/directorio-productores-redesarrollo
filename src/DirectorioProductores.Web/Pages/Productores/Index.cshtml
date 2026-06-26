@@ -1,4 +1,5 @@
 @page "/productores/{legacyId}"
+@using DirectorioProductores.Web.Services
 @model ProducerIndexModel
 @{
     ViewData["Title"] = Model.ViewModel?.ProducerName ?? "Productor";
@@ -15,16 +16,20 @@
 }
 else
 {
+    bool IsUsableSocialUrl(string? url) =>
+        !string.IsNullOrWhiteSpace(url)
+        && url != "#"
+        && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    SocialLinkViewModel? FindSocialLink(IEnumerable<SocialLinkViewModel> links, string platform) =>
+        links.FirstOrDefault(link =>
+            string.Equals(link.Label?.Trim(), platform, StringComparison.OrdinalIgnoreCase)
+            && IsUsableSocialUrl(link.Url));
+
     var galleryImages = Model.ViewModel.Images.Take(3).ToList();
-    var socialLinks = Model.ViewModel.SocialLinks
-        .Where(link => !string.IsNullOrWhiteSpace(link.Url) && link.Url != "#" && !string.IsNullOrWhiteSpace(link.IconPath))
-        .ToList();
-    var instagramLink = socialLinks.FirstOrDefault(link => string.Equals(link.Label, "Instagram", System.StringComparison.OrdinalIgnoreCase));
-    var currentUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}";
-    var encodedCurrentUrl = System.Uri.EscapeDataString(currentUrl);
-    var encodedTitle = System.Uri.EscapeDataString(Model.ViewModel.ProducerName);
-    var facebookShareUrl = $"https://www.facebook.com/sharer/sharer.php?u={encodedCurrentUrl}";
-    var twitterShareUrl = $"https://twitter.com/intent/tweet?url={encodedCurrentUrl}&text={encodedTitle}";
+    var facebookLink = FindSocialLink(Model.ViewModel.SocialLinks, "Facebook");
+    var instagramLink = FindSocialLink(Model.ViewModel.SocialLinks, "Instagram");
     var hasGallery = galleryImages.Count > 0;
     var galleryClass = galleryImages.Count switch
     {
@@ -34,7 +39,7 @@ else
     };
 
     <section class="content-section content-section--tight">
-        <div class="page-hero page-hero--category">
+        <div class="page-hero page-hero--category producer-category-banner producer-category-banner--@Model.ViewModel.Slug">
             <img src="@Model.ViewModel.BannerImagePath" alt="@Model.ViewModel.CategoryName" />
         </div>
 
@@ -90,21 +95,49 @@ else
                     <div class="producer-share-actions">
                         <span class="producer-share-actions__label">Compartir:</span>
                         <div class="producer-share-actions__icons">
-                            <a class="producer-share-icon" href="@facebookShareUrl" target="_blank" rel="noopener noreferrer" aria-label="Compartir en Facebook">
-                                <img src="/media/assets/iconos/facebook.png" alt="" />
-                            </a>
-                            <a class="producer-share-icon" href="@twitterShareUrl" target="_blank" rel="noopener noreferrer" aria-label="Compartir en X">
+                            @if (facebookLink is not null)
+                            {
+                                <a class="producer-share-icon producer-share-icon--active"
+                                   href="@facebookLink.Url"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   aria-label="Ver Facebook de @Model.ViewModel.ProducerName">
+                                    <img src="/media/assets/iconos/facebook.png" alt="" />
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="producer-share-icon producer-share-icon--inactive"
+                                      role="img"
+                                      aria-disabled="true"
+                                      aria-label="Facebook no disponible">
+                                    <img src="/media/assets/iconos/facebook.png" alt="" />
+                                </span>
+                            }
+
+                            <span class="producer-share-icon producer-share-icon--inactive"
+                                  role="img"
+                                  aria-disabled="true"
+                                  aria-label="X no disponible">
                                 <img src="/media/assets/iconos/X.png" alt="" />
-                            </a>
+                            </span>
+
                             @if (instagramLink is not null)
                             {
-                                <a class="producer-share-icon" href="@instagramLink.Url" target="_blank" rel="noopener noreferrer" aria-label="Ver Instagram de @Model.ViewModel.ProducerName">
+                                <a class="producer-share-icon producer-share-icon--active"
+                                   href="@instagramLink.Url"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   aria-label="Ver Instagram de @Model.ViewModel.ProducerName">
                                     <img src="/media/assets/iconos/instagram.png" alt="" />
                                 </a>
                             }
                             else
                             {
-                                <span class="producer-share-icon producer-share-icon--inactive" role="img" aria-label="Instagram no disponible" title="Instagram no disponible">
+                                <span class="producer-share-icon producer-share-icon--inactive"
+                                      role="img"
+                                      aria-disabled="true"
+                                      aria-label="Instagram no disponible">
                                     <img src="/media/assets/iconos/instagram.png" alt="" />
                                 </span>
                             }

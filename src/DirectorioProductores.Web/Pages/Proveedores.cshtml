@@ -2,12 +2,77 @@
 @model ProveedoresModel
 @{
     ViewData["Title"] = "Encuentra proveedores locales";
+
+    var sliderImages = new[]
+    {
+        "/media/assets/proveedores-locales/top-view-meat-with-garlic-herbs-scaled.jpg",
+        "/media/assets/proveedores-locales/pickled-red-peppers-mushrooms-glass-jar-wooden-plate-scaled.jpg",
+        "/media/assets/proveedores-locales/table-with-bunch-colorful-items-it-scaled.jpg",
+        "/media/assets/proveedores-locales/side-view-of-a-farmer-standing-in-cultivated-corn-2026-03-10-02-02-27-utc-scaled.jpg",
+        "/media/assets/proveedores-locales/tractor-90s-john-deere-2850-with-homemade-plow-prepares-field-sowing-scaled.jpg"
+    };
 }
 
 <section class="content-section content-section--tight">
-    <div class="page-hero page-hero--wide">
-        <img src="@Model.ViewModel.HeroImagePath" alt="Encuentra proveedores locales" />
-        <div class="page-hero__overlay">ENCUENTRA PROVEEDORES LOCALES</div>
+    <div class="providers-hero-slider" aria-label="ENCUENTRA PROVEEDORES LOCALES">
+        @for (var i = 0; i < sliderImages.Length; i++)
+        {
+            <input class="providers-hero-slider__control"
+                   type="radio"
+                   name="providersHeroSlide"
+                   id="providers-hero-slide-@(i + 1)"
+                   checked="@(i == 0 ? "checked" : null)" />
+        }
+
+        <div class="providers-hero-slider__viewport">
+            <div class="providers-hero-slider__track">
+                @for (var i = 0; i < sliderImages.Length; i++)
+                {
+                    var imagePath = sliderImages[i];
+                    <div class="providers-hero-slider__slide">
+                        <img class="providers-hero-slider__image"
+                             src="@imagePath"
+                             alt="Encuentra proveedores locales - imagen @(i + 1)" />
+                    </div>
+                }
+            </div>
+
+            <div class="providers-hero-slider__title">ENCUENTRA PROVEEDORES LOCALES</div>
+
+            <div class="providers-hero-slider__arrows" aria-hidden="true">
+                @for (var i = 0; i < sliderImages.Length; i++)
+                {
+                    var slideNumber = i + 1;
+                    var previousSlide = i == 0 ? sliderImages.Length : i;
+                    var nextSlide = slideNumber == sliderImages.Length ? 1 : slideNumber + 1;
+
+                    <div class="providers-hero-slider__arrow-set providers-hero-slider__arrow-set--@slideNumber">
+                        <label class="providers-hero-slider__arrow providers-hero-slider__arrow--prev"
+                               for="providers-hero-slide-@previousSlide"
+                               aria-label="Imagen anterior">
+                            ‹
+                        </label>
+                        <label class="providers-hero-slider__arrow providers-hero-slider__arrow--next"
+                               for="providers-hero-slide-@nextSlide"
+                               aria-label="Imagen siguiente">
+                            ›
+                        </label>
+                    </div>
+                }
+            </div>
+
+            <div class="providers-hero-slider__dots" role="tablist" aria-label="Selector de imágenes del banner">
+                @for (var i = 0; i < sliderImages.Length; i++)
+                {
+                    var slideNumber = i + 1;
+                    <label class="providers-hero-slider__dot providers-hero-slider__dot--@slideNumber"
+                           for="providers-hero-slide-@slideNumber"
+                           role="tab"
+                           aria-label="Ir a imagen @slideNumber">
+                    </label>
+                }
+            </div>
+        </div>
     </div>
 
     <div class="table-shell">
