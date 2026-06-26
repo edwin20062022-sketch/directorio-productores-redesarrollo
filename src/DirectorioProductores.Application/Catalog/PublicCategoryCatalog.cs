@@ -43,7 +43,7 @@ public static class PublicCategoryCatalog
             "theme-pink",
             "/media/assets/categorias-home/frutos-secos-nueces.jpg",
             "/media/assets/banners-categorías/frutos-secos-nueces.png",
-            ["NUEZ", "PACANA", "FRUTAS SECAS"],
+            ["NUEZ", "PECANA", "FRUTAS SECAS"],
             ["nuez-y-derivados"]),
         new(
             "miel-colmena",
@@ -67,7 +67,7 @@ public static class PublicCategoryCatalog
             "theme-yellow",
             "/media/assets/categorias-home/panaderia-reposteria.jpg",
             "/media/assets/banners-categorías/panaderia-reposteria.png",
-            ["PAN", "PASTELES", "GALLETAS", "REPOSTERÍA"],
+            ["REPOSTERÍA", "PASTELES", "GALLETAS", "PAN"],
             []),
         new(
             "salsas-condimentos",
