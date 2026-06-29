@@ -75,37 +75,73 @@
         </div>
     </div>
 
-    <div class="table-shell">
-        <div class="table-shell__scroll">
-            <table class="producer-table">
-                <thead>
-                    <tr>
-                        <th>Productor</th>
-                        <th>Marca</th>
-                        <th>Categoría</th>
-                        <th>Descripción</th>
-                        <th>Teléfono</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in Model.ViewModel.Rows)
-                    {
-                        <tr>
-                            <td data-label="Productor">@row.ProducerName</td>
-                            <td data-label="Marca">@row.Brand</td>
-                            <td data-label="Categoría">@row.CategoryName</td>
-                            <td data-label="Descripción">@row.Description</td>
-                            <td data-label="Teléfono">@row.PhoneDisplay</td>
-                            <td data-label="Ver más">
-                                <a class="action-button" asp-page="/Productores/Index" asp-route-legacyId="@row.LegacyId">VER MÁS</a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+    @if (Model.ViewModel.HasSearch)
+    {
+        <div class="search-results-summary">
+            <h2 class="section-subtitle">Resultados de búsqueda</h2>
+            <p>
+                @if (Model.ViewModel.Rows.Count == 1)
+                {
+                    <text>1 resultado para <strong>“@Model.ViewModel.SearchQuery”</strong>.</text>
+                }
+                else
+                {
+                    <text>@Model.ViewModel.Rows.Count resultados para <strong>“@Model.ViewModel.SearchQuery”</strong>.</text>
+                }
+            </p>
         </div>
-    </div>
+    }
+
+    @if (Model.ViewModel.Rows.Count > 0)
+    {
+        <div class="table-shell">
+            <div class="table-shell__scroll">
+                <table class="producer-table">
+                    <thead>
+                        <tr>
+                            <th>Productor</th>
+                            <th>Marca</th>
+                            <th>Categoría</th>
+                            <th>Descripción</th>
+                            <th>Teléfono</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.ViewModel.Rows)
+                        {
+                            <tr>
+                                <td data-label="Productor">@row.ProducerName</td>
+                                <td data-label="Marca">@row.Brand</td>
+                                <td data-label="Categoría">@row.CategoryName</td>
+                                <td data-label="Descripción">@row.Description</td>
+                                <td data-label="Teléfono">@row.PhoneDisplay</td>
+                                <td data-label="Ver más">
+                                    <a class="action-button" asp-page="/Productores/Index" asp-route-legacyId="@row.LegacyId">VER MÁS</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="empty-state empty-state--table">
+            <h2>No encontramos resultados</h2>
+            <p>
+                @if (Model.ViewModel.HasSearch)
+                {
+                    <text>No hay productores que coincidan con <strong>“@Model.ViewModel.SearchQuery”</strong>.</text>
+                }
+                else
+                {
+                    <text>No hay productores disponibles en este momento.</text>
+                }
+            </p>
+        </div>
+    }
 </section>
 
 @section Scripts {

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    @{ var currentSearchQuery = Context.Request.Query["q"].ToString(); }
     <header class="site-header" id="site-header">
         <div class="site-header__inner">
             <a class="site-header__brand" asp-page="/Index" aria-label="Directorio de Productores">
@@ -17,11 +18,23 @@
             <nav class="site-header__nav" id="site-header-mobile-menu" aria-label="Navegación principal">
                 <a asp-page="/Index">Inicio</a>
                 <a asp-page="/Proveedores">Proveedores</a>
-                <span class="site-header__search site-header__search--desktop" aria-hidden="true">⌕</span>
+                <button class="site-header__search site-header__search-toggle site-header__search--desktop"
+                        type="button"
+                        aria-label="Abrir búsqueda"
+                        aria-expanded="false"
+                        aria-controls="site-header-search-panel">
+                    ⌕
+                </button>
             </nav>
 
             <div class="site-header__mobile-actions">
-                <span class="site-header__search" aria-hidden="true">⌕</span>
+                <button class="site-header__search site-header__search-toggle"
+                        type="button"
+                        aria-label="Abrir búsqueda"
+                        aria-expanded="false"
+                        aria-controls="site-header-search-panel">
+                    ⌕
+                </button>
                 <button class="site-header__hamburger"
                         type="button"
                         aria-label="Abrir menú"
@@ -29,6 +42,24 @@
                         aria-controls="site-header-mobile-menu">
                     ☰
                 </button>
+            </div>
+        </div>
+
+        <div class="site-header__search-panel" id="site-header-search-panel" aria-hidden="true">
+            <div class="site-header__search-panel-inner">
+                <form class="site-header__search-form" method="get" asp-page="/Proveedores" role="search">
+                    <label class="visually-hidden" for="site-header-search-input">Buscar productores, marcas o categorías</label>
+                    <input class="site-header__search-input"
+                           id="site-header-search-input"
+                           type="search"
+                           name="q"
+                           value="@currentSearchQuery"
+                           placeholder="Buscar productores, marcas o categorías"
+                           autocomplete="off"
+                           aria-label="Buscar productores, marcas o categorías" />
+                    <button class="site-header__search-submit" type="submit">Buscar</button>
+                    <button class="site-header__search-close" type="button" aria-label="Cerrar búsqueda">Cerrar</button>
+                </form>
             </div>
         </div>
     </header>

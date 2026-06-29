@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using DirectorioProductores.Application.Catalog;
 using DirectorioProductores.Domain.Entities;
 using DirectorioProductores.Infrastructure.Persistence;
@@ -14,6 +16,8 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         new("ÚNETE A LA RED CONSUME AGRO", "#", "/media/assets/cta/unete-red-consume-agro.jpg", "cta-purple"),
         new("CONTÁCTANOS", "#", "/media/assets/cta/contactanos.jpg", "cta-gray")
     ];
+
+    private const string SearchCollation = "Latin1_General_100_CI_AI";
 
     private bool CanUseDevelopmentFallback => hostEnvironment.IsDevelopment();
 
@@ -34,22 +38,47 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
 
         return new HomePageViewModel
         {
-            BannerImagePath = "/media/assets/banner-home/banner-home-red-consume-agro.jpg",
+            BannerImagePath = "/media/assets/banner-home/banner-home-red-consume-agro.png",
             Ctas = Ctas.ToList(),
             Categories = categories
         };
     }
 
-    public async Task<ProveedoresPageViewModel> GetProveedoresAsync()
+    public async Task<ProveedoresPageViewModel> GetProveedoresAsync(string? searchQuery = null)
     {
+        var normalizedSearchQuery = NormalizeSearchQuery(searchQuery);
+        var matchedCatalogSlugs = GetMatchedCatalogSlugs(normalizedSearchQuery);
         List<ProducerListRowViewModel> rows;
 
         try
         {
-            rows = await dbContext.Producers
+            var query = dbContext.Producers
                 .AsNoTracking()
-                .Include(producer => producer.Category)
-                .Where(producer => producer.IsActive)
+                .Where(producer => producer.IsActive);
+
+            if (!string.IsNullOrWhiteSpace(normalizedSearchQuery))
+            {
+                var pattern = $"%{EscapeLikePattern(normalizedSearchQuery)}%";
+
+                query = query.Where(producer =>
+                    EF.Functions.Like(EF.Functions.Collate(producer.Name, SearchCollation), pattern)
+                    || (producer.Brand != null && EF.Functions.Like(EF.Functions.Collate(producer.Brand, SearchCollation), pattern))
+                    || (producer.Products != null && EF.Functions.Like(EF.Functions.Collate(producer.Products, SearchCollation), pattern))
+                    || (producer.ShortDescription != null && EF.Functions.Like(EF.Functions.Collate(producer.ShortDescription, SearchCollation), pattern))
+                    || (producer.Description != null && EF.Functions.Like(EF.Functions.Collate(producer.Description, SearchCollation), pattern))
+                    || (producer.LongDescription != null && EF.Functions.Like(EF.Functions.Collate(producer.LongDescription, SearchCollation), pattern))
+                    || (producer.Municipality != null && EF.Functions.Like(EF.Functions.Collate(producer.Municipality, SearchCollation), pattern))
+                    || (producer.PhonePublic != null && EF.Functions.Like(EF.Functions.Collate(producer.PhonePublic, SearchCollation), pattern))
+                    || (producer.EmailPublic != null && EF.Functions.Like(EF.Functions.Collate(producer.EmailPublic, SearchCollation), pattern))
+                    || EF.Functions.Like(EF.Functions.Collate(producer.LegacyId, SearchCollation), pattern)
+                    || EF.Functions.Like(EF.Functions.Collate(producer.Category.Name, SearchCollation), pattern)
+                    || EF.Functions.Like(EF.Functions.Collate(producer.Category.Slug, SearchCollation), pattern)
+                    || (producer.Category.Description != null && EF.Functions.Like(EF.Functions.Collate(producer.Category.Description, SearchCollation), pattern))
+                    || producer.Category.Aliases.Any(alias => alias.IsActive && EF.Functions.Like(EF.Functions.Collate(alias.Slug, SearchCollation), pattern))
+                    || matchedCatalogSlugs.Contains(producer.Category.Slug));
+            }
+
+            rows = await query
                 .OrderBy(producer => producer.DisplayOrder)
                 .ThenBy(producer => producer.Name)
                 .Select(producer => new ProducerListRowViewModel
@@ -66,10 +95,10 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         }
         catch when (CanUseDevelopmentFallback)
         {
-            rows = GetFallbackProveedores();
+            rows = FilterProducerRows(GetFallbackProveedores(), normalizedSearchQuery, matchedCatalogSlugs);
         }
 
-        if (rows.Count == 0 && CanUseDevelopmentFallback)
+        if (rows.Count == 0 && CanUseDevelopmentFallback && string.IsNullOrWhiteSpace(normalizedSearchQuery))
         {
             rows = GetFallbackProveedores();
         }
@@ -77,6 +106,7 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         return new ProveedoresPageViewModel
         {
             HeroImagePath = "/media/assets/proveedores-locales/top-view-meat-with-garlic-herbs-scaled.jpg",
+            SearchQuery = normalizedSearchQuery,
             Rows = rows
         };
     }
@@ -398,6 +428,96 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
             && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
 
+    private static string NormalizeSearchQuery(string? value)
+        => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+
+    private static string EscapeLikePattern(string value)
+        => value
+            .Replace("[", "[[]", StringComparison.Ordinal)
+            .Replace("%", "[%]", StringComparison.Ordinal)
+            .Replace("_", "[_]", StringComparison.Ordinal);
+
+    private static List<string> GetMatchedCatalogSlugs(string searchQuery)
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            return [];
+        }
+
+        return PublicCategoryCatalog.Categories
+            .Where(category => CategoryMatchesSearch(category, searchQuery))
+            .Select(category => category.Slug)
+            .ToList();
+    }
+
+    private static bool CategoryMatchesSearch(PublicCategoryDefinition category, string searchQuery)
+    {
+        var normalizedQuery = NormalizeForSearch(searchQuery);
+        if (string.IsNullOrWhiteSpace(normalizedQuery))
+        {
+            return false;
+        }
+
+        return ContainsNormalized(category.Name, normalizedQuery)
+            || ContainsNormalized(category.Slug, normalizedQuery)
+            || category.LegacySlugs.Any(slug => ContainsNormalized(slug, normalizedQuery))
+            || category.Chips.Any(chip => ContainsNormalized(chip, normalizedQuery));
+    }
+
+    private static List<ProducerListRowViewModel> FilterProducerRows(
+        List<ProducerListRowViewModel> rows,
+        string searchQuery,
+        IReadOnlyCollection<string> matchedCatalogSlugs)
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            return rows;
+        }
+
+        var normalizedQuery = NormalizeForSearch(searchQuery);
+        var matchedCategories = matchedCatalogSlugs
+            .Select(PublicCategoryCatalog.FindBySlug)
+            .Where(category => category is not null)
+            .ToList();
+
+        return rows
+            .Where(row =>
+                ContainsNormalized(row.LegacyId, normalizedQuery)
+                || ContainsNormalized(row.ProducerName, normalizedQuery)
+                || ContainsNormalized(row.Brand, normalizedQuery)
+                || ContainsNormalized(row.CategoryName, normalizedQuery)
+                || ContainsNormalized(row.Description, normalizedQuery)
+                || ContainsNormalized(row.PhoneDisplay, normalizedQuery)
+                || matchedCategories.Any(category => category is not null && ContainsNormalized(row.CategoryName, NormalizeForSearch(category.Name))))
+            .ToList();
+    }
+
+    private static bool ContainsNormalized(string? source, string normalizedQuery)
+        => !string.IsNullOrWhiteSpace(source)
+            && NormalizeForSearch(source).Contains(normalizedQuery, StringComparison.Ordinal);
+
+    private static string NormalizeForSearch(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var normalized = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+
+        foreach (var character in normalized)
+        {
+            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(character);
+            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(char.ToLowerInvariant(character));
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
     private static string OnlyDigits(string value)
         => new(value.Where(char.IsDigit).ToArray());
 }
@@ -444,6 +564,10 @@ public sealed class CategoryCardViewModel
 public sealed class ProveedoresPageViewModel
 {
     public string HeroImagePath { get; set; } = string.Empty;
+
+    public string SearchQuery { get; set; } = string.Empty;
+
+    public bool HasSearch => !string.IsNullOrWhiteSpace(SearchQuery);
 
     public List<ProducerListRowViewModel> Rows { get; set; } = [];
 }
