@@ -179,7 +179,8 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
             Chips = visualCategory.Chips.Select((label, index) => new ChipViewModel
             {
                 Label = label,
-                ThemeClass = ThemeClassByIndex(index)
+                ThemeClass = ThemeClassByIndex(index),
+                IconPath = visualCategory.ChipIconPaths.ElementAtOrDefault(index)
             }).ToList(),
             Rows = rows
         };
@@ -272,6 +273,7 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         };
     }
 
+#if DEBUG
     private static ProducerDetailViewModel GetFallbackProducer()
     {
         var category = PublicCategoryCatalog.FindBySlug("salsas-condimentos")!;
@@ -298,6 +300,9 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
             ExternalLinks = []
         };
     }
+#else
+    private static ProducerDetailViewModel GetFallbackProducer() => new();
+#endif
 
     private static ProducerDetailViewModel MapProducerDetail(Producer producer, PublicCategoryDefinition category)
     {
@@ -350,6 +355,7 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         };
     }
 
+#if DEBUG
     private static List<ProducerListRowViewModel> GetFallbackProveedores()
     {
         return
@@ -399,6 +405,11 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
 
         return [];
     }
+#else
+    private static List<ProducerListRowViewModel> GetFallbackProveedores() => [];
+
+    private static List<ProducerListRowViewModel> GetFallbackCategoryRows(string slug) => [];
+#endif
 
     private static string ThemeClassByIndex(int index)
         => (index % 4) switch
@@ -590,6 +601,8 @@ public sealed class ChipViewModel
     public string Label { get; set; } = string.Empty;
 
     public string ThemeClass { get; set; } = string.Empty;
+
+    public string? IconPath { get; set; }
 }
 
 public sealed class ProducerListRowViewModel

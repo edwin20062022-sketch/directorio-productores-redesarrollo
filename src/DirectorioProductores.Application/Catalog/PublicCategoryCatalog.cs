@@ -7,6 +7,7 @@ public sealed record PublicCategoryDefinition(
     string HomeImagePath,
     string BannerImagePath,
     IReadOnlyList<string> Chips,
+    IReadOnlyList<string> ChipIconPaths,
     IReadOnlyList<string> LegacySlugs);
 
 public static class PublicCategoryCatalog
@@ -19,7 +20,14 @@ public static class PublicCategoryCatalog
             "theme-blue",
             "/media/assets/categorias-home/bebidas-artesanales.jpg",
             "/media/assets/banners-categorías/bebidas-artesanales.png",
-            ["SOTOL ARTESANAL", "CREMA DE SOTOL", "CREMAS DE COÑAC", "VINO DE MIEL", "VINO", "VINAGRE DE MANZANA", "SIDRA ARTESANAL"],
+            ["LECHUGUILLA", "SOTOL", "HIDROMIEL", "VINO", "CERVEZA ARTESANAL"],
+            [
+                "/media/assets/bebidas/1lechugilla.png",
+                "/media/assets/bebidas/2sotol.png",
+                "/media/assets/bebidas/3hidromiel.png",
+                "/media/assets/bebidas/4vino.png",
+                "/media/assets/bebidas/5cervezaartesanal.png"
+            ],
             ["bebidas-artesanales"]),
         new(
             "carnicos-embutidos",
@@ -27,7 +35,8 @@ public static class PublicCategoryCatalog
             "theme-pink",
             "/media/assets/categorias-home/carnicos-embutidos.jpg",
             "/media/assets/banners-categorías/carnicos-embutidos.png",
-            ["CARNE SECA", "CHORIZO", "SALCHICHA", "CECINA"],
+            [],
+            [],
             ["carnicos-y-embutidos"]),
         new(
             "lacteos-derivados",
@@ -35,7 +44,8 @@ public static class PublicCategoryCatalog
             "theme-purple",
             "/media/assets/categorias-home/lacteos-derivados.jpg",
             "/media/assets/banners-categorías/lacteos-derivados.png",
-            ["QUESO", "CREMA", "YOGURT", "MANTEQUILLA"],
+            [],
+            [],
             ["lacteos-y-derivados"]),
         new(
             "frutos-secos-nueces",
@@ -43,7 +53,8 @@ public static class PublicCategoryCatalog
             "theme-pink",
             "/media/assets/categorias-home/frutos-secos-nueces.jpg",
             "/media/assets/banners-categorías/frutos-secos-nueces.png",
-            ["NUEZ", "PECANA", "FRUTAS SECAS"],
+            [],
+            [],
             ["nuez-y-derivados"]),
         new(
             "miel-colmena",
@@ -51,7 +62,8 @@ public static class PublicCategoryCatalog
             "theme-purple",
             "/media/assets/categorias-home/miel-colmena.jpg",
             "/media/assets/banners-categorías/miel-colmena.png",
-            ["MIEL", "PROPÓLEO", "POLEN", "JARABES"],
+            [],
+            [],
             ["apicultura"]),
         new(
             "conservas-dulceria",
@@ -59,7 +71,8 @@ public static class PublicCategoryCatalog
             "theme-yellow",
             "/media/assets/categorias-home/conservas-dulceria.jpg",
             "/media/assets/banners-categorías/conservas-dulceria.png",
-            ["CONSERVAS", "DULCES", "MERMELADAS", "BOTANAS"],
+            [],
+            [],
             ["botanas-y-snacks"]),
         new(
             "panaderia-reposteria",
@@ -67,7 +80,8 @@ public static class PublicCategoryCatalog
             "theme-yellow",
             "/media/assets/categorias-home/panaderia-reposteria.jpg",
             "/media/assets/banners-categorías/panaderia-reposteria.png",
-            ["REPOSTERÍA", "PASTELES", "GALLETAS", "PAN"],
+            [],
+            [],
             []),
         new(
             "salsas-condimentos",
@@ -75,7 +89,8 @@ public static class PublicCategoryCatalog
             "theme-blue",
             "/media/assets/categorias-home/salsas-condimentos.jpg",
             "/media/assets/banners-categorías/salsas-condimentos.png",
-            ["SALSA MACHA", "SALSAS", "CONDIMENTOS", "ADEREZOS"],
+            [],
+            [],
             ["salsas-y-condimentos"]),
         new(
             "productos-naturales-belleza",
@@ -83,7 +98,8 @@ public static class PublicCategoryCatalog
             "theme-pink",
             "/media/assets/categorias-home/productos-naturales-belleza.jpg",
             "/media/assets/banners-categorías/productos-naturales-belleza.png",
-            ["JABONES", "CREMAS", "ACEITES", "COSMÉTICA"],
+            [],
+            [],
             ["cosmetica-natural"]),
         new(
             "artesanias-accesorios",
@@ -91,7 +107,8 @@ public static class PublicCategoryCatalog
             "theme-purple",
             "/media/assets/categorias-home/artesanias-accesorios.png",
             "/media/assets/banners-categorías/artesanias-accesorios.png",
-            ["ARTESANÍAS", "ACCESORIOS", "REGIONAL"],
+            [],
+            [],
             ["artesanias"]),
         new(
             "harinas-polvos-granos",
@@ -99,7 +116,8 @@ public static class PublicCategoryCatalog
             "theme-yellow",
             "/media/assets/categorias-home/harinas-polvos-granos.jpg",
             "/media/assets/banners-categorías/harinas-polvos-granos.png",
-            ["HARINAS", "GRANOS", "SEMILLAS", "PRODUCTOS AGRÍCOLAS"],
+            [],
+            [],
             ["productos-agricolas"]),
         new(
             "otros-productos-servicios",
@@ -107,7 +125,8 @@ public static class PublicCategoryCatalog
             "theme-blue",
             "/media/assets/categorias-home/otros-productos-servicios.jpg",
             "/media/assets/banners-categorías/otros-productos-servicios.png",
-            ["PRODUCTOS", "SERVICIOS", "OTROS"],
+            [],
+            [],
             ["mascotas", "servicios-profesionales"])
     ];
 

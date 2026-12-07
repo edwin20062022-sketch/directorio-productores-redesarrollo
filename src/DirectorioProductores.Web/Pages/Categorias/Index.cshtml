@@ -25,7 +25,13 @@ else
         <div class="chip-grid">
             @foreach (var chip in Model.ViewModel.Chips)
             {
-                <span class="chip @chip.ThemeClass">@chip.Label</span>
+                <span class="chip @chip.ThemeClass">
+                    @if (!string.IsNullOrWhiteSpace(chip.IconPath))
+                    {
+                        <img class="chip__icon" src="@chip.IconPath" alt="" aria-hidden="true" />
+                    }
+                    <span>@chip.Label</span>
+                </span>
             }
         </div>
 

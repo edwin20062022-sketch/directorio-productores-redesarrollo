@@ -1,0 +1,174 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Directorio de Productores</title>
+    <meta name="description" content="Directorio de Productores de Chihuahua." />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    @{ var currentSearchQuery = Context.Request.Query["q"].ToString(); }
+    <header class="site-header" id="site-header">
+        <div class="site-header__inner">
+            <a class="site-header__brand" asp-page="/Index" aria-label="Directorio de Productores">
+                <img src="~/media/assets/logos/gobierno-estado.png" alt="Gobierno del Estado de Chihuahua" />
+            </a>
+
+            <nav class="site-header__nav" id="site-header-mobile-menu" aria-label="Navegación principal">
+                <a asp-page="/Index">Inicio</a>
+                <a asp-page="/Proveedores">Proveedores</a>
+                <button class="site-header__search site-header__search-toggle site-header__search--desktop"
+                        type="button"
+                        aria-label="Abrir búsqueda"
+                        aria-expanded="false"
+                        aria-controls="site-header-search-panel">
+                    ⌕
+                </button>
+            </nav>
+
+            <div class="site-header__mobile-actions">
+                <button class="site-header__search site-header__search-toggle"
+                        type="button"
+                        aria-label="Abrir búsqueda"
+                        aria-expanded="false"
+                        aria-controls="site-header-search-panel">
+                    ⌕
+                </button>
+                <button class="site-header__hamburger"
+                        type="button"
+                        aria-label="Abrir menú"
+                        aria-expanded="false"
+                        aria-controls="site-header-mobile-menu">
+                    ☰
+                </button>
+            </div>
+        </div>
+
+        <div class="site-header__search-panel" id="site-header-search-panel" aria-hidden="true">
+            <div class="site-header__search-panel-inner">
+                <form class="site-header__search-form" method="get" asp-page="/Proveedores" role="search">
+                    <label class="visually-hidden" for="site-header-search-input">Buscar productores, marcas o categorías</label>
+                    <input class="site-header__search-input"
+                           id="site-header-search-input"
+                           type="search"
+                           name="q"
+                           value="@currentSearchQuery"
+                           placeholder="Buscar productores, marcas o categorías"
+                           autocomplete="off"
+                           aria-label="Buscar productores, marcas o categorías" />
+                    <button class="site-header__search-submit" type="submit">Buscar</button>
+                    <button class="site-header__search-close" type="button" aria-label="Cerrar búsqueda">Cerrar</button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-shell">
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <span>Directorio de Productores</span>
+            <button type="button"
+                    class="site-footer__privacy-link"
+                    data-modal-target="privacy-modal"
+                    aria-haspopup="dialog">
+                Aviso de Privacidad
+            </button>
+            <span>Gobierno del Estado de Chihuahua</span>
+        </div>
+    </footer>
+
+    <div class="site-modal" id="join-network-modal" aria-hidden="true">
+        <div class="site-modal__overlay" data-modal-close="true"></div>
+        <div class="site-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="join-network-modal-title" tabindex="-1">
+            <button type="button" class="site-modal__close" data-modal-close="true" aria-label="Cerrar ventana">×</button>
+            <h2 class="site-modal__title" id="join-network-modal-title">Únete a la Red Consume Agro</h2>
+            <div class="site-modal__content">
+                <p>Bienvenido al Directorio de Productores de la Red Consume Agro Chihuahua.</p>
+                <p>Si deseas participar en este directorio, por favor envíanos tu información para que pueda ser revisada y, en caso de cumplir con los criterios correspondientes, integrada al registro oficial de productores.</p>
+                <p>Para iniciar el proceso, comparte los siguientes datos al correo:</p>
+                <p class="site-modal__highlight">agronegocios.sdr@chihuahua.gob.mx</p>
+                <p><strong>Información requerida:</strong></p>
+                <ul class="site-modal__list">
+                    <li>Nombre completo del productor o responsable.</li>
+                    <li>Nombre comercial o marca.</li>
+                    <li>Municipio.</li>
+                    <li>Categoría o giro del producto.</li>
+                    <li>Productos que ofrece.</li>
+                    <li>Descripción breve del proyecto o negocio.</li>
+                    <li>Teléfono de contacto.</li>
+                    <li>WhatsApp.</li>
+                    <li>Correo electrónico.</li>
+                    <li>Redes sociales disponibles, si aplica.</li>
+                    <li>Sitio web, si aplica.</li>
+                    <li>Fotografías del producto o marca, si aplica.</li>
+                </ul>
+                <p>Una vez recibida la información, el equipo correspondiente revisará los datos para validar su posible integración al directorio.</p>
+                <p>Este registro está sujeto a revisión y aprobación.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="site-modal" id="contact-modal" aria-hidden="true">
+        <div class="site-modal__overlay" data-modal-close="true"></div>
+        <div class="site-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title" tabindex="-1">
+            <button type="button" class="site-modal__close" data-modal-close="true" aria-label="Cerrar ventana">×</button>
+            <h2 class="site-modal__title" id="contact-modal-title">Contáctanos</h2>
+            <div class="site-modal__content">
+                <p>Hola, si tienes alguna pregunta sobre el Directorio de Productores o sobre la Red Consume Agro Chihuahua, no dudes en contactarnos.</p>
+                <p>Para resolver dudas, puedes comunicarte al teléfono <strong>614 429 3300, extensión 17739</strong>.</p>
+                <p>Puedes escribirnos al correo:</p>
+                <p class="site-modal__highlight">correo@ejemplo.com</p>
+                <p>También puedes encontrarnos en:</p>
+                <p class="site-modal__highlight">ubicación_de_ejemplo</p>
+                <p><strong>Horario de atención:</strong></p>
+                <p class="site-modal__highlight">XX:XX AM a XX:XX PM</p>
+                <p>Esta información es temporal y será actualizada cuando se confirme la información oficial de contacto.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="site-modal" id="privacy-modal" aria-hidden="true">
+        <div class="site-modal__overlay" data-modal-close="true"></div>
+        <div class="site-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title" tabindex="-1">
+            <button type="button" class="site-modal__close" data-modal-close="true" aria-label="Cerrar ventana">×</button>
+            <h2 class="site-modal__title" id="privacy-modal-title">Aviso de Privacidad</h2>
+            <div class="site-modal__content">
+                <p><strong>PROGRAMA FOMENTO DE LOS AGRONEGOCIOS</strong></p>
+                <p><strong>AVISO DE PRIVACIDAD INTEGRAL</strong></p>
+                <p>La Secretaría de Desarrollo Rural, con domicilio en Avenida División del Norte número 2504, colonia Altavista, Ciudad Chihuahua, Chihuahua, C.P. 31200, con página web <a href="https://chihuahua.gob.mx/sdr" target="_blank" rel="noopener noreferrer">https://chihuahua.gob.mx/sdr</a>, teléfono 6144293300 y correo electrónico <a href="mailto:patricia.jurado@chihuahua.gob.mx">patricia.jurado@chihuahua.gob.mx</a>, por conducto de la Dirección de Agronegocios, será la responsable del tratamiento de sus datos personales.</p>
+                <p>Los datos personales que se recaben serán utilizados para que las personas productoras del sector rural con problemas de comercialización impulsen el desarrollo de sus capacidades, eleven su competitividad y contribuyan al desarrollo económico mediante diagnósticos, estudios, proyectos de agronegocios, fomento del valor agregado, espacios para la promoción comercial y mecanismos de apoyo a la comercialización.</p>
+                <p>Los datos personales que podrán ser recabados son:</p>
+                <ul class="site-modal__list">
+                    <li>Nombre de la persona física o representante legal de la persona moral.</li>
+                    <li>CURP.</li>
+                    <li>RFC.</li>
+                    <li>Constancia de Situación Fiscal.</li>
+                    <li>Lugar y fecha de nacimiento.</li>
+                    <li>Domicilio.</li>
+                    <li>Estado civil y edad.</li>
+                    <li>Teléfono y correo electrónico.</li>
+                    <li>Datos del estado de cuenta bancario, cuando corresponda.</li>
+                    <li>Datos de escritura constitutiva, actas y nombramientos, cuando corresponda.</li>
+                </ul>
+                <p>Se informa que no se recaban datos personales sensibles. Los datos serán recabados mediante los formatos establecidos en las Reglas de Operación aplicables.</p>
+                <p>Sus datos personales serán tratados en atención a la atribución conferida a la Secretaría de Desarrollo Rural del Poder Ejecutivo del Estado de Chihuahua por el artículo 18, fracciones II, III, VI, VII, IX, X, XII y demás relativas y aplicables de su Reglamento Interior, publicado en el Periódico Oficial del Estado el 15 de julio de 2023.</p>
+                <p>Los datos personales podrán ser transferidos a la Secretaría de Hacienda con la finalidad de validar, aprobar y suscribir los instrumentos jurídicos derivados del proceso. Dicha transferencia se realiza conforme a la fracción VI del artículo 98 de la Ley de Protección de Datos Personales del Estado de Chihuahua.</p>
+                <p>Usted puede negarse al tratamiento de sus datos personales; sin embargo, estos son esenciales para realizar el trámite descrito, por lo que, de manifestar su negativa, el trámite no podrá llevarse a cabo.</p>
+                <p>Usted podrá ejercer sus derechos de Acceso, Rectificación, Cancelación, Oposición (ARCO) y portabilidad ante la Unidad de Transparencia, de manera presencial, por correo electrónico o mediante la Plataforma Nacional de Transparencia en <a href="https://plataformadetransparencia.org.mx" target="_blank" rel="noopener noreferrer">plataformadetransparencia.org.mx</a>.</p>
+                <p>La solicitud deberá contener el nombre del titular y un medio para recibir notificaciones, los documentos que acrediten su identidad o personalidad, el área que lleva a cabo el tratamiento cuando sea posible, la descripción clara de los datos personales y del derecho que se pretende ejercer, así como cualquier elemento que facilite su localización.</p>
+                <p>Los datos personales podrán ser reproducidos de manera física o electrónica y enviados por correo certificado con acuse de recibo, cuando corresponda. La Unidad de Transparencia cuenta con los plazos legales para responder y hacer efectivo el derecho solicitado.</p>
+                <p>En caso de falta de respuesta o inconformidad, usted podrá interponer un recurso de revisión ante el Instituto Chihuahuense para la Transparencia y Acceso a la Información Pública (ICHITAIP), o ante la Unidad de Transparencia de la Secretaría de Desarrollo Rural, ubicada en Avenida División del Norte número 2504, colonia Altavista, Ciudad Chihuahua, Chihuahua, C.P. 31200, teléfono 6144293300, extensión 12589, correo electrónico <a href="mailto:transparencia.sdr@chihuahua.gob.mx">transparencia.sdr@chihuahua.gob.mx</a>.</p>
+                <p>El aviso de privacidad integral estará disponible en <a href="https://chihuahua.gob.mx/info/transparencia-sdr" target="_blank" rel="noopener noreferrer">https://chihuahua.gob.mx/info/transparencia-sdr</a>, en el apartado de avisos de privacidad, y de manera física en las unidades administrativas que realicen el tratamiento de datos personales. Los cambios serán notificados mediante esa misma página web.</p>
+                <p>Al utilizar este sitio web, usted manifiesta que ha leído y acepta el presente Aviso de Privacidad.</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

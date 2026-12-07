@@ -6,15 +6,56 @@
 
 <section class="hero-block">
     <div class="hero-block__banner">
-        <img src="@Model.ViewModel.BannerImagePath" alt="Red Consume Agro Chihuahua" />
+        <img class="home-hero__background" src="~/media/assets/hero-inicio/fondo.png" alt="" />
+        <div class="home-hero__top">
+            <img class="home-hero__badge home-hero__badge--account" src="~/media/assets/hero-inicio/CUENTACONMIGO.png" alt="Cuenta conmigo" />
+            <img class="home-hero__badge home-hero__badge--local" src="~/media/assets/hero-inicio/CONSUMELOCAL.png" alt="Consume local" />
+        </div>
+        <div class="home-hero__heading">
+            <h1 class="visually-hidden">Directorio Agroindustrial de la Secretaría de Desarrollo Rural</h1>
+            <img class="home-hero__title" src="~/media/assets/hero-inicio/DIRECTORIO.png" alt="" />
+            <img class="home-hero__subtitle" src="~/media/assets/hero-inicio/SECRETARIA.png" alt="" />
+        </div>
+        <div class="home-hero__marquee" aria-label="Productos agroindustriales">
+            <div class="home-hero__marquee-track">
+                @for (var repeat = 0; repeat < 2; repeat++)
+                {
+                    <div class="home-hero__marquee-group" aria-hidden="true">
+                        @foreach (var icon in new[] { "elote", "manzana", "vaca", "queso", "chile", "leche", "vino", "nuez" })
+                        {
+                            <img src="~/media/assets/hero-inicio/@(icon).png" alt="" />
+                        }
+                    </div>
+                }
+            </div>
+        </div>
     </div>
 
     <div class="cta-row">
         @foreach (var cta in Model.ViewModel.Ctas)
         {
-            <a class="cta-card @cta.CssClass" href="@cta.Url">
-                <img src="@cta.ImagePath" alt="@cta.Title" />
-            </a>
+            var modalTarget = cta.Title switch
+            {
+                "ÚNETE A LA RED CONSUME AGRO" => "join-network-modal",
+                "CONTÁCTANOS" => "contact-modal",
+                _ => null
+            };
+
+            if (modalTarget is not null)
+            {
+                <button type="button"
+                        class="cta-card cta-card--button @cta.CssClass"
+                        data-modal-target="@modalTarget"
+                        aria-haspopup="dialog">
+                    <img src="@cta.ImagePath" alt="@cta.Title" />
+                </button>
+            }
+            else
+            {
+                <a class="cta-card @cta.CssClass" href="@cta.Url">
+                    <img src="@cta.ImagePath" alt="@cta.Title" />
+                </a>
+            }
         }
     </div>
 </section>
