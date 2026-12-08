@@ -8,9 +8,9 @@ public class ProducerIndexModel(PublicSiteDataService publicSiteDataService) : P
 {
     public ProducerDetailViewModel? ViewModel { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(string legacyId)
+    public async Task<IActionResult> OnGetAsync(string producerId)
     {
-        ViewModel = await publicSiteDataService.GetProducerAsync(legacyId);
+        ViewModel = await publicSiteDataService.GetProducerAsync(producerId);
         return ViewModel is null ? NotFound() : Page();
     }
 }

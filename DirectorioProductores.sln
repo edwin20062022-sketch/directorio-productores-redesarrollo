@@ -7,13 +7,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{E6689593-4AE
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DirectorioProductores.Web", "src\DirectorioProductores.Web\DirectorioProductores.Web.csproj", "{FE0143F8-2407-4FCA-A3C3-CE70F8A8976F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DirectorioProductores.Domain", "src\DirectorioProductores.Domain\DirectorioProductores.Domain.csproj", "{F9D6C5F8-4C39-44B3-8916-3583AA145E07}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DirectorioProductores.Application", "src\DirectorioProductores.Application\DirectorioProductores.Application.csproj", "{ABA58486-235A-4ECF-A9BA-65F708E82173}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DirectorioProductores.Infrastructure", "src\DirectorioProductores.Infrastructure\DirectorioProductores.Infrastructure.csproj", "{73682D86-16B3-44F7-BFB1-612623B7BC3E}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DirectorioProductores.Tools.ImportCsv", "src\DirectorioProductores.Tools.ImportCsv\DirectorioProductores.Tools.ImportCsv.csproj", "{6121D2B2-1D4B-4C68-9952-C4FCD1CEF843}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -28,10 +24,6 @@ Global
 		{FE0143F8-2407-4FCA-A3C3-CE70F8A8976F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FE0143F8-2407-4FCA-A3C3-CE70F8A8976F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FE0143F8-2407-4FCA-A3C3-CE70F8A8976F}.Release|Any CPU.Build.0 = Release|Any CPU
-		{F9D6C5F8-4C39-44B3-8916-3583AA145E07}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F9D6C5F8-4C39-44B3-8916-3583AA145E07}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F9D6C5F8-4C39-44B3-8916-3583AA145E07}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F9D6C5F8-4C39-44B3-8916-3583AA145E07}.Release|Any CPU.Build.0 = Release|Any CPU
 		{ABA58486-235A-4ECF-A9BA-65F708E82173}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{ABA58486-235A-4ECF-A9BA-65F708E82173}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{ABA58486-235A-4ECF-A9BA-65F708E82173}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -40,16 +32,10 @@ Global
 		{73682D86-16B3-44F7-BFB1-612623B7BC3E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{73682D86-16B3-44F7-BFB1-612623B7BC3E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{73682D86-16B3-44F7-BFB1-612623B7BC3E}.Release|Any CPU.Build.0 = Release|Any CPU
-		{6121D2B2-1D4B-4C68-9952-C4FCD1CEF843}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{6121D2B2-1D4B-4C68-9952-C4FCD1CEF843}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{6121D2B2-1D4B-4C68-9952-C4FCD1CEF843}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{6121D2B2-1D4B-4C68-9952-C4FCD1CEF843}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{FE0143F8-2407-4FCA-A3C3-CE70F8A8976F} = {E6689593-4AE2-478F-A3B5-59C7AD46065D}
-		{F9D6C5F8-4C39-44B3-8916-3583AA145E07} = {E6689593-4AE2-478F-A3B5-59C7AD46065D}
 		{ABA58486-235A-4ECF-A9BA-65F708E82173} = {E6689593-4AE2-478F-A3B5-59C7AD46065D}
 		{73682D86-16B3-44F7-BFB1-612623B7BC3E} = {E6689593-4AE2-478F-A3B5-59C7AD46065D}
-		{6121D2B2-1D4B-4C68-9952-C4FCD1CEF843} = {E6689593-4AE2-478F-A3B5-59C7AD46065D}
 	EndGlobalSection
 EndGlobal

@@ -792,6 +792,11 @@ img {
     color: var(--color-text-gray);
     font-size: 1.3rem;
     line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.details-card__contact-text {
+    white-space: pre-line;
 }
 
 .section-row {

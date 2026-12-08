@@ -1,4 +1,4 @@
-@page "/productores/{legacyId}"
+@page "/productores/{producerId}"
 @using DirectorioProductores.Web.Services
 @model ProducerIndexModel
 @{
@@ -65,10 +65,6 @@ else
                 <p>@Model.ViewModel.Products</p>
             </div>
             <div class="details-card">
-                <h2>Municipio</h2>
-                <p>@Model.ViewModel.Municipality</p>
-            </div>
-            <div class="details-card">
                 <h2>Correo</h2>
                 @if (!string.IsNullOrWhiteSpace(Model.ViewModel.Email))
                 {
@@ -79,17 +75,38 @@ else
                     <p>Sin correo registrado</p>
                 }
             </div>
-            <div class="details-card">
-                <h2>WhatsApp</h2>
-                @if (!string.IsNullOrWhiteSpace(Model.ViewModel.WhatsappLink))
-                {
-                    <p><a href="@Model.ViewModel.WhatsappLink" target="_blank" rel="noreferrer">@Model.ViewModel.WhatsappDisplay</a></p>
-                }
-                else
-                {
-                    <p>No disponible</p>
-                }
-            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.ViewModel.SocialPageText))
+            {
+                <div class="details-card details-card--full">
+                    <h2>Redes y página</h2>
+                    <p class="details-card__contact-text">@Model.ViewModel.SocialPageText</p>
+                </div>
+            }
+            @if (Model.ViewModel.Links.Count > 0)
+            {
+                <div class="details-card details-card--full">
+                    <h2>Enlaces</h2>
+                    @foreach (var link in Model.ViewModel.Links)
+                    {
+                        <p><a href="@link.Url" target="_blank" rel="noopener noreferrer">@link.Label</a></p>
+                    }
+                </div>
+            }
+            @if (Model.ViewModel.Offerings.Count > 1)
+            {
+                <div class="details-card details-card--full">
+                    <h2>Productos y marcas</h2>
+                    @foreach (var offering in Model.ViewModel.Offerings)
+                    {
+                        <p><strong>@offering.Category</strong>: @offering.Products
+                            @if (!string.IsNullOrWhiteSpace(offering.Brand))
+                            {
+                                <span> (@offering.Brand)</span>
+                            }
+                        </p>
+                    }
+                </div>
+            }
             <div class="details-card producer-actions-card">
                 <div class="producer-detail-actions">
                     <div class="producer-share-actions">

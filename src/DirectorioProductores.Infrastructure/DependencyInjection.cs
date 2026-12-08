@@ -10,7 +10,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         string connectionString)
     {
-        services.AddDbContext<ApplicationDbContext>(options =>
+        services.AddDbContext<DirectoryDbContext>(options =>
             options.UseSqlServer(connectionString));
 
         return services;

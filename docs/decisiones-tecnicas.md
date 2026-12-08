@@ -1,132 +1,30 @@
-# Decisiones técnicas del redesarrollo
+# Directorio de Productores: modelo actual
 
-Fecha: 2026-06-23  
-Proyecto: Directorio de Productores  
-Estado: decisiones iniciales confirmadas para preparar la solución base
+El sitio usa ASP.NET Core 8, Razor Pages, Entity Framework Core y SQL Server. No hay panel administrativo; SQL Server es la fuente de datos del directorio.
 
-## Propósito
+## Datos
 
-Este documento registra las decisiones técnicas confirmadas para la siguiente fase del redesarrollo del Directorio de Productores. Debe usarse como referencia antes de crear la solución base en ASP.NET Core y durante la implementación inicial del modelo de datos, Entity Framework Core y estructura del proyecto.
+El Excel de la Secretaría contiene una fila por registro de producto o marca. La base separa esos datos en tres tablas:
 
-## Stack aprobado
+- `DirectoryProducers`: una persona por nombre completo normalizado.
+- `DirectoryCategories`: las doce categorías recibidas; los slugs técnicos vinculan cada categoría con su imagen y ruta pública.
+- `DirectoryOfferings`: una fila por registro del Excel, con producto, marca, descripción, categoría y datos de contacto propios de esa fila.
 
-- El nuevo sistema se desarrollará con ASP.NET Core usando .NET 8 o superior.
-- El sitio público usará Razor Pages como solución principal.
-- La base de datos será Microsoft SQL Server 2022.
-- Entity Framework Core será la capa de acceso a datos.
-- El despliegue objetivo será Windows Server con IIS.
+Si una persona aparece varias veces, se conserva una sola persona y todos sus registros de producto. Los teléfonos y demás contactos permanecen en el registro correspondiente. Un campo opcional vacío se almacena como `NULL`. El Excel no contiene municipio ni fotografías y el modelo no inventa esos datos.
 
-## Arquitectura pública
+El directorio general muestra cada persona una vez. Las páginas de categoría muestran los registros de producto que pertenecen a esa categoría. La ficha de productor reúne sus registros y marcas.
 
-- El sistema será un sitio público compuesto principalmente por páginas:
-  - Inicio.
-  - Directorio general.
-  - Páginas de categorías.
-  - Fichas individuales de productores.
-- Razor Pages es la opción principal porque el producto no requiere en esta etapa una interfaz compleja tipo aplicación ni un panel administrativo.
-- No se debe replicar la arquitectura de WordPress, Divi, shortcodes o plugins.
+## Instalación y carga
 
-## Administración de datos
+1. Crear una base SQL Server y configurar `ConnectionStrings:DefaultConnection`.
+2. Ejecutar `sql/new_directory_schema.sql` en esa base.
+3. Ejecutar `tools/Import-DirectoryExcel.ps1 -WorkbookPath <ruta-al-Excel> -ConnectionString <cadena-de-conexion>` en Windows con Microsoft Excel instalado. El importador carga las doce categorías de `Hoja1` y las 86 filas de `Respuestas de formulario 1` en una transacción. Rechaza una segunda carga sobre tablas ya pobladas.
+4. Verificar los conteos y abrir `/`, `/proveedores`, `/categorias/bebidas-artesanales` y una ficha `/productores/p-{id}`.
 
-- No habrá panel administrativo en esta etapa.
-- Las altas, bajas y modificaciones se realizarán directamente en SQL Server.
-- Los cambios de productores, categorías, imágenes, datos de contacto y redes sociales deberán hacerse mediante scripts, consultas o herramientas autorizadas por la Secretaría.
-- La implementación deberá considerar que SQL Server será la fuente de verdad del sistema.
+Los correos que no cumplen el formato básico se guardan como `NULL` y sus números de fila se reportan al terminar. Las respuestas `No`, `No tengo`, `Sin página` y equivalentes deben quedar vacías en el Excel normalizado. No se crean enlaces para datos ausentes ni para textos que no sean una URL válida.
 
-## Identidad heredada de productores
+La base local de desarrollo fue reconstruida con este modelo. `sql/remove_legacy_schema.sql` documenta la eliminación transaccional de las tablas antiguas, condicionada a los conteos verificados de la nueva carga. No ejecutar ese script en una instalación nueva.
 
-- El campo `id` del CSV actual debe conservarse como `LegacyId` en la nueva base de datos.
-- `LegacyId` será necesario para conservar compatibilidad con enlaces existentes y para ubicar productores migrados.
-- No se deberán deduplicar productores automáticamente.
-- Si dos registros comparten teléfono, correo, productor o marca, deberán conservarse como registros independientes salvo validación humana o instrucción explícita de negocio.
+## Despliegue
 
-## Rutas públicas
-
-La ruta heredada actual debe seguir funcionando:
-
-```text
-/productor/?id=prod-001
-```
-
-La ruta canónica nueva para fichas públicas será:
-
-```text
-/productores/{legacyId}
-```
-
-Ejemplo:
-
-```text
-/productores/prod-001
-```
-
-La ruta heredada `/productor/?id=...` deberá resolver usando `LegacyId`. Los enlaces internos nuevos deberán apuntar preferentemente a la ruta canónica `/productores/{legacyId}`.
-
-## Categorías y aliases
-
-- Los slugs heredados de categorías deberán resolverse mediante una tabla de aliases.
-- No se deben hardcodear equivalencias entre slugs heredados y categorías nuevas.
-- La tabla de aliases permitirá conservar URLs anteriores de WordPress y mapearlas hacia las categorías correctas del nuevo sistema.
-- Esta decisión aplica especialmente a casos donde el slug público heredado no coincide exactamente con el slug de datos del CSV.
-
-## Subfiltros visuales
-
-- Los chips o botones de subfiltro observados en las páginas heredadas serán tratados por ahora como elementos visuales.
-- No deberán implementarse como filtros funcionales en la solución base.
-- Solo deberán convertirse en filtros reales si posteriormente se agregan datos estructurados de subcategorías, etiquetas o especialidades.
-
-## Calidad de datos antes de importación final
-
-- Antes de la importación final debe corregirse el dato inválido detectado en `prod-004`.
-- El problema específico es un correo con carácter no ASCII en el dominio.
-- La importación debe validar correos, teléfonos, WhatsApp, URLs, categorías, estado activo, orden y existencia local de assets.
-
-## Assets y medios
-
-- Las imágenes, banners, íconos y assets deberán copiarse a una ruta propia del nuevo proyecto.
-- La ruta objetivo sugerida es:
-
-```text
-/wwwroot/media
-```
-
-- El nuevo sistema no debe depender de rutas de WordPress como:
-
-```text
-/wp-content/uploads/
-```
-
-- Las referencias heredadas a `X.png` deberán ignorarse porque se decidió eliminar ese recurso.
-
-## Dependencias excluidas de producción
-
-WordPress, Divi, PHP, shortcodes, plugins de WordPress y Google Sheets deberán usarse únicamente como referencia funcional y visual.
-
-El nuevo sistema no debe depender en producción de:
-
-- WordPress.
-- Divi.
-- PHP.
-- Google Sheets.
-- Shortcodes.
-- Plugins de WordPress.
-- Rutas de medios bajo `/wp-content/uploads/`.
-
-## Alcance de la siguiente fase técnica
-
-La siguiente fase deberá preparar la base técnica del proyecto, sin crear todavía vistas finales ni diseño visual completo.
-
-Debe quedar lista la estructura inicial para:
-
-- Solución base en ASP.NET Core .NET 8 o superior.
-- Razor Pages para el sitio público.
-- Separación por capas.
-- Modelo de datos inicial.
-- Configuración de Entity Framework Core.
-- Configuración para SQL Server 2022.
-- Preparación para migración inicial desde CSV hacia SQL Server.
-- Compatibilidad de rutas heredadas y rutas canónicas nuevas.
-
-## Criterio de implementación
-
-La implementación deberá reconstruir el producto correctamente sobre ASP.NET Core, SQL Server y Entity Framework Core. No deberá convertir WordPress a .NET línea por línea ni replicar la estructura de Divi.
+El despliegue del código no copia la base local. En otro servidor deben crearse las tablas nuevas, importar el Excel y configurar la cadena de conexión antes de publicar o activar la versión nueva del sitio. No se debe ejecutar el importador CSV ni las migraciones del modelo anterior.

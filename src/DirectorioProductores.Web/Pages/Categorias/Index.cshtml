@@ -66,7 +66,7 @@ else
                                     <td data-label="Descripción">@row.Description</td>
                                     <td data-label="Teléfono">@row.PhoneDisplay</td>
                                     <td data-label="Ver más">
-                                        <a class="action-button" asp-page="/Productores/Index" asp-route-legacyId="@row.LegacyId">VER MÁS</a>
+                                        <a class="action-button" asp-page="/Productores/Index" asp-route-producerId="@row.ProducerId">VER MÁS</a>
                                     </td>
                                 </tr>
                             }

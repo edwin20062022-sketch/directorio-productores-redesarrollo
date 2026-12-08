@@ -1,14 +1,13 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using DirectorioProductores.Application.Catalog;
-using DirectorioProductores.Domain.Entities;
 using DirectorioProductores.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
 
 namespace DirectorioProductores.Web.Services;
 
-public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostEnvironment hostEnvironment)
+public sealed class PublicSiteDataService(DirectoryDbContext dbContext)
 {
     private static readonly IReadOnlyList<VisualCtaDefinition> Ctas =
     [
@@ -17,667 +16,269 @@ public sealed class PublicSiteDataService(ApplicationDbContext dbContext, IHostE
         new("CONTÁCTANOS", "#", "/media/assets/cta/contactanos.jpg", "cta-gray")
     ];
 
-    private const string SearchCollation = "Latin1_General_100_CI_AI";
-
-    private bool CanUseDevelopmentFallback => hostEnvironment.IsDevelopment();
-
     public async Task<HomePageViewModel> GetHomeAsync()
     {
-        List<CategoryCardViewModel> categories;
-
-        try
-        {
-            categories = await LoadVisibleCategoriesAsync();
-        }
-        catch when (CanUseDevelopmentFallback)
-        {
-            categories = PublicCategoryCatalog.Categories
-                .Select(category => MapCategoryCard(category))
-                .ToList();
-        }
-
+        var categoriesBySlug = (await dbContext.Categories.AsNoTracking().ToListAsync())
+            .ToDictionary(item => item.Slug, StringComparer.OrdinalIgnoreCase);
         return new HomePageViewModel
         {
             BannerImagePath = "/media/assets/banner-home/banner-home-red-consume-agro.png",
             Ctas = Ctas.ToList(),
-            Categories = categories
+            Categories = PublicCategoryCatalog.Categories
+                .Where(item => categoriesBySlug.ContainsKey(item.Slug))
+                .Select(item => MapCategoryCard(item, categoriesBySlug[item.Slug].Name))
+                .ToList()
         };
     }
 
     public async Task<ProveedoresPageViewModel> GetProveedoresAsync(string? searchQuery = null)
     {
-        var normalizedSearchQuery = NormalizeSearchQuery(searchQuery);
-        var matchedCatalogSlugs = GetMatchedCatalogSlugs(normalizedSearchQuery);
-        List<ProducerListRowViewModel> rows;
+        var query = searchQuery?.Trim() ?? string.Empty;
+        var offerings = await dbContext.Offerings.AsNoTracking()
+            .Include(item => item.Producer)
+            .Include(item => item.Category)
+            .OrderBy(item => item.SourceRow)
+            .ToListAsync();
+        if (query.Length > 0) offerings = offerings.Where(item => Matches(item, query)).ToList();
 
-        try
-        {
-            var query = dbContext.Producers
-                .AsNoTracking()
-                .Where(producer => producer.IsActive);
-
-            if (!string.IsNullOrWhiteSpace(normalizedSearchQuery))
+        var rows = offerings.GroupBy(item => item.ProducerId)
+            .Select(group =>
             {
-                var pattern = $"%{EscapeLikePattern(normalizedSearchQuery)}%";
-
-                query = query.Where(producer =>
-                    EF.Functions.Like(EF.Functions.Collate(producer.Name, SearchCollation), pattern)
-                    || (producer.Brand != null && EF.Functions.Like(EF.Functions.Collate(producer.Brand, SearchCollation), pattern))
-                    || (producer.Products != null && EF.Functions.Like(EF.Functions.Collate(producer.Products, SearchCollation), pattern))
-                    || (producer.ShortDescription != null && EF.Functions.Like(EF.Functions.Collate(producer.ShortDescription, SearchCollation), pattern))
-                    || (producer.Description != null && EF.Functions.Like(EF.Functions.Collate(producer.Description, SearchCollation), pattern))
-                    || (producer.LongDescription != null && EF.Functions.Like(EF.Functions.Collate(producer.LongDescription, SearchCollation), pattern))
-                    || (producer.Municipality != null && EF.Functions.Like(EF.Functions.Collate(producer.Municipality, SearchCollation), pattern))
-                    || (producer.PhonePublic != null && EF.Functions.Like(EF.Functions.Collate(producer.PhonePublic, SearchCollation), pattern))
-                    || (producer.EmailPublic != null && EF.Functions.Like(EF.Functions.Collate(producer.EmailPublic, SearchCollation), pattern))
-                    || EF.Functions.Like(EF.Functions.Collate(producer.LegacyId, SearchCollation), pattern)
-                    || EF.Functions.Like(EF.Functions.Collate(producer.Category.Name, SearchCollation), pattern)
-                    || EF.Functions.Like(EF.Functions.Collate(producer.Category.Slug, SearchCollation), pattern)
-                    || (producer.Category.Description != null && EF.Functions.Like(EF.Functions.Collate(producer.Category.Description, SearchCollation), pattern))
-                    || producer.Category.Aliases.Any(alias => alias.IsActive && EF.Functions.Like(EF.Functions.Collate(alias.Slug, SearchCollation), pattern))
-                    || matchedCatalogSlugs.Contains(producer.Category.Slug));
-            }
-
-            rows = await query
-                .OrderBy(producer => producer.DisplayOrder)
-                .ThenBy(producer => producer.Name)
-                .Select(producer => new ProducerListRowViewModel
+                var first = group.First();
+                return new ProducerListRowViewModel
                 {
-                    LegacyId = producer.LegacyId,
-                    ProducerName = producer.Name,
-                    Brand = producer.Brand ?? string.Empty,
-                    CategoryName = producer.Category.Name,
-                    Description = producer.ShortDescription ?? producer.Description ?? producer.LongDescription ?? string.Empty,
-                    PhoneDisplay = producer.PhonePublic ?? string.Empty,
-                    Url = $"/productores/{producer.LegacyId}"
-                })
-                .ToListAsync();
-        }
-        catch when (CanUseDevelopmentFallback)
-        {
-            rows = FilterProducerRows(GetFallbackProveedores(), normalizedSearchQuery, matchedCatalogSlugs);
-        }
-
-        if (rows.Count == 0 && CanUseDevelopmentFallback && string.IsNullOrWhiteSpace(normalizedSearchQuery))
-        {
-            rows = GetFallbackProveedores();
-        }
-
+                    ProducerId = $"p-{first.ProducerId}",
+                    ProducerName = first.Producer.FullName,
+                    Brand = string.Join(", ", group.Select(item => item.Brand).Where(item => !string.IsNullOrWhiteSpace(item)).Distinct()),
+                    CategoryName = string.Join(", ", group.Select(item => item.Category.Name).Distinct()),
+                    Description = string.Join(", ", group.Select(item => item.Products).Distinct()),
+                    PhoneDisplay = group.Select(item => item.ContactNumber).FirstOrDefault(item => !string.IsNullOrWhiteSpace(item)) ?? string.Empty,
+                    Url = $"/productores/p-{first.ProducerId}"
+                };
+            }).ToList();
         return new ProveedoresPageViewModel
         {
             HeroImagePath = "/media/assets/proveedores-locales/top-view-meat-with-garlic-herbs-scaled.jpg",
-            SearchQuery = normalizedSearchQuery,
+            SearchQuery = query,
             Rows = rows
         };
     }
 
     public async Task<CategoryPageViewModel?> GetCategoryAsync(string slug)
     {
-        Category? category;
-
-        try
-        {
-            category = await ResolveCategoryAsync(slug);
-        }
-        catch when (CanUseDevelopmentFallback)
-        {
-            category = null;
-        }
-
-        var visualCategory = category is null
-            ? PublicCategoryCatalog.FindBySlugOrAlias(slug)
-            : PublicCategoryCatalog.FindBySlug(category.Slug);
-
-        if (category is null && (!CanUseDevelopmentFallback || visualCategory is null))
-        {
-            return null;
-        }
-
-        if (visualCategory is null)
-        {
-            return null;
-        }
-
-        var rows = new List<ProducerListRowViewModel>();
-        if (category is not null)
-        {
-            try
-            {
-                rows = await dbContext.Producers
-                    .AsNoTracking()
-                    .Where(producer => producer.IsActive && producer.CategoryId == category.Id)
-                    .OrderBy(producer => producer.DisplayOrder)
-                    .ThenBy(producer => producer.Name)
-                    .Select(producer => new ProducerListRowViewModel
-                    {
-                        LegacyId = producer.LegacyId,
-                        ProducerName = producer.Name,
-                        Brand = producer.Brand ?? string.Empty,
-                        CategoryName = category.Name,
-                        Description = producer.ShortDescription ?? producer.Description ?? producer.LongDescription ?? string.Empty,
-                        PhoneDisplay = producer.PhonePublic ?? string.Empty,
-                        Url = $"/productores/{producer.LegacyId}"
-                    })
-                    .ToListAsync();
-            }
-            catch when (CanUseDevelopmentFallback)
-            {
-                rows = [];
-            }
-        }
-
-        if (rows.Count == 0 && CanUseDevelopmentFallback)
-        {
-            rows = GetFallbackCategoryRows(visualCategory.Slug);
-        }
-
+        var visual = PublicCategoryCatalog.FindBySlug(slug);
+        if (visual is null) return null;
+        var category = await dbContext.Categories.AsNoTracking().FirstOrDefaultAsync(item => item.Slug == visual.Slug);
+        if (category is null) return null;
+        var offerings = await dbContext.Offerings.AsNoTracking()
+            .Include(item => item.Producer)
+            .Where(item => item.CategoryId == category.Id)
+            .OrderBy(item => item.SourceRow)
+            .ToListAsync();
         return new CategoryPageViewModel
         {
-            Slug = visualCategory.Slug,
-            CategoryName = category?.Name ?? visualCategory.Name,
-            BannerImagePath = visualCategory.BannerImagePath,
-            Chips = visualCategory.Chips.Select((label, index) => new ChipViewModel
+            Slug = visual.Slug,
+            CategoryName = category.Name,
+            BannerImagePath = visual.BannerImagePath,
+            Chips = visual.Chips.Select((label, index) => new ChipViewModel
             {
                 Label = label,
-                ThemeClass = ThemeClassByIndex(index),
-                IconPath = visualCategory.ChipIconPaths.ElementAtOrDefault(index)
+                ThemeClass = $"theme-{new[] { "blue", "pink", "purple", "yellow" }[index % 4]}",
+                IconPath = visual.ChipIconPaths.ElementAtOrDefault(index)
             }).ToList(),
-            Rows = rows
-        };
-    }
-
-    public async Task<ProducerDetailViewModel?> GetProducerAsync(string legacyId)
-    {
-        Producer? producer;
-
-        try
-        {
-            producer = await dbContext.Producers
-                .AsNoTracking()
-                .Include(item => item.Category)
-                .Include(item => item.Images)
-                    .ThenInclude(image => image.Asset)
-                .Include(item => item.SocialLinks)
-                .Include(item => item.ExternalLinks)
-                .FirstOrDefaultAsync(item => item.LegacyId == legacyId && item.IsActive);
-        }
-        catch when (CanUseDevelopmentFallback)
-        {
-            producer = null;
-        }
-
-        if (producer is null)
-        {
-            return CanUseDevelopmentFallback && legacyId == "prod-001" ? GetFallbackProducer() : null;
-        }
-
-        var category = PublicCategoryCatalog.FindBySlug(producer.Category.Slug)
-            ?? PublicCategoryCatalog.FindBySlug("otros-productos-servicios")!;
-
-        return MapProducerDetail(producer, category);
-    }
-
-    private async Task<List<CategoryCardViewModel>> LoadVisibleCategoriesAsync()
-    {
-        var categories = await dbContext.Categories
-            .AsNoTracking()
-            .Where(category => category.IsActive)
-            .ToListAsync();
-
-        if (categories.Count == 0)
-        {
-            return CanUseDevelopmentFallback
-                ? PublicCategoryCatalog.Categories.Select(category => MapCategoryCard(category)).ToList()
-                : [];
-        }
-
-        var categoriesBySlug = categories.ToDictionary(category => category.Slug, StringComparer.OrdinalIgnoreCase);
-
-        return PublicCategoryCatalog.Categories
-            .Where(category => categoriesBySlug.ContainsKey(category.Slug))
-            .Select(category =>
+            Rows = offerings.Select(item => new ProducerListRowViewModel
             {
-                var dbCategory = categoriesBySlug[category.Slug];
-                return MapCategoryCard(category, dbCategory.Name);
-            })
-            .ToList();
-    }
-
-    private async Task<Category?> ResolveCategoryAsync(string slug)
-    {
-        var normalized = PublicCategoryCatalog.NormalizeSlug(slug);
-
-        var category = await dbContext.Categories
-            .AsNoTracking()
-            .Include(item => item.Aliases.Where(alias => alias.IsActive))
-            .FirstOrDefaultAsync(item =>
-                item.IsActive
-                && (item.Slug == normalized || item.Aliases.Any(alias => alias.IsActive && alias.Slug == normalized)));
-
-        if (category?.Aliases.Any(alias => string.Equals(alias.Slug, normalized, StringComparison.OrdinalIgnoreCase)) == true)
-        {
-            return category;
-        }
-
-        return category;
-    }
-
-    private static CategoryCardViewModel MapCategoryCard(PublicCategoryDefinition category, string? nameOverride = null)
-    {
-        return new CategoryCardViewModel
-        {
-            Name = nameOverride ?? category.Name,
-            Slug = category.Slug,
-            ImagePath = category.HomeImagePath,
-            ThemeClass = category.ThemeClass
+                ProducerId = $"p-{item.ProducerId}",
+                ProducerName = item.Producer.FullName,
+                Brand = item.Brand ?? string.Empty,
+                CategoryName = category.Name,
+                Description = item.Products,
+                PhoneDisplay = item.ContactNumber ?? string.Empty,
+                Url = $"/productores/p-{item.ProducerId}"
+            }).ToList()
         };
     }
 
-#if DEBUG
-    private static ProducerDetailViewModel GetFallbackProducer()
+    public async Task<ProducerDetailViewModel?> GetProducerAsync(string producerId)
     {
-        var category = PublicCategoryCatalog.FindBySlug("salsas-condimentos")!;
+        if (!producerId.StartsWith("p-", StringComparison.OrdinalIgnoreCase)
+            || !int.TryParse(producerId.AsSpan(2), out var id)) return null;
+        var producer = await dbContext.Producers.AsNoTracking()
+            .Include(item => item.Offerings).ThenInclude(item => item.Category)
+            .FirstOrDefaultAsync(item => item.Id == id);
+        if (producer is null) return null;
+        var offerings = producer.Offerings.OrderBy(item => item.SourceRow).ToList();
+        if (offerings.Count == 0) return null;
+        var first = offerings[0];
+        var visual = PublicCategoryCatalog.FindBySlug(first.Category.Slug);
+        var phone = offerings.Select(item => item.ContactNumber).FirstOrDefault(item => !string.IsNullOrWhiteSpace(item));
+        var socialText = string.Join("\n", offerings.Select(item => item.SocialPage).Where(item => !string.IsNullOrWhiteSpace(item)).Distinct());
         return new ProducerDetailViewModel
         {
-            Slug = category.Slug,
-            CategoryName = category.Name,
-            BannerImagePath = category.BannerImagePath,
-            ProducerName = "RUBÍ NEREIDA SOTELO MENDÍVIL",
-            Brand = "ABUELA MACHA",
-            Description = "SALSAS MACHA EN DISTINTOS NIVELES DE PICOR Y SABORES FRUTALES.",
-            Products = "Salsas macha, condimentos y mezclas artesanales.",
-            Municipality = "Chihuahua",
-            PhoneDisplay = "6271509265",
-            PhoneLink = "tel:6271509265",
-            Email = null,
-            WhatsappDisplay = null,
-            WhatsappLink = null,
-            Images = [],
-            SocialLinks = [
-                new SocialLinkViewModel { Label = "Facebook", Url = "#", IconPath = "/media/assets/iconos/facebook.png" },
-                new SocialLinkViewModel { Label = "Instagram", Url = "#", IconPath = "/media/assets/iconos/instagram.png" }
-            ],
-            ExternalLinks = []
-        };
-    }
-#else
-    private static ProducerDetailViewModel GetFallbackProducer() => new();
-#endif
-
-    private static ProducerDetailViewModel MapProducerDetail(Producer producer, PublicCategoryDefinition category)
-    {
-        return new ProducerDetailViewModel
-        {
-            Slug = category.Slug,
-            CategoryName = producer.Category.Name,
-            BannerImagePath = category.BannerImagePath,
-            ProducerName = producer.Name,
-            Brand = producer.Brand ?? string.Empty,
-            Description = producer.ShortDescription ?? producer.Description ?? producer.LongDescription ?? string.Empty,
-            Products = producer.Products ?? string.Empty,
-            Municipality = producer.Municipality ?? string.Empty,
-            PhoneDisplay = producer.PhonePublic ?? string.Empty,
-            PhoneLink = string.IsNullOrWhiteSpace(producer.PhonePublic) ? null : $"tel:{OnlyDigits(producer.PhonePublic)}",
-            Email = producer.EmailPublic,
-            WhatsappDisplay = producer.Whatsapp,
-            WhatsappLink = string.IsNullOrWhiteSpace(producer.Whatsapp) ? null : $"https://wa.me/{OnlyDigits(producer.Whatsapp)}",
-            Images = producer.Images
-                .Where(image => image.IsActive && image.Asset.IsActive)
-                .OrderBy(image => image.DisplayOrder)
-                .Take(3)
-                .Select(image => new ProducerImageViewModel
-                {
-                    Url = image.Asset.RelativePath.StartsWith("/", StringComparison.Ordinal) ? image.Asset.RelativePath : $"/{image.Asset.RelativePath}",
-                    AltText = image.AltText ?? image.Asset.AltText ?? producer.Name,
-                    IsPrimary = image.IsPrimary
-                })
-                .ToList(),
-            SocialLinks = producer.SocialLinks
-                .Where(link => link.IsActive && IsUsableSocialUrl(link.Url))
-                .OrderBy(link => link.DisplayOrder)
-                .Select(link => new SocialLinkViewModel
-                {
-                    Label = link.Platform.Trim(),
-                    Url = link.Url.Trim(),
-                    IconPath = SocialIconPath(link.Platform)
-                })
-                .Where(link => !string.IsNullOrWhiteSpace(link.IconPath))
-                .ToList(),
-            ExternalLinks = producer.ExternalLinks
-                .Where(link => link.IsActive)
-                .OrderBy(link => link.DisplayOrder)
-                .Select(link => new ExternalLinkViewModel
-                {
-                    Label = link.Label,
-                    Url = link.Url
-                })
-                .ToList()
-        };
-    }
-
-#if DEBUG
-    private static List<ProducerListRowViewModel> GetFallbackProveedores()
-    {
-        return
-        [
-            new ProducerListRowViewModel
+            Slug = first.Category.Slug,
+            CategoryName = first.Category.Name,
+            BannerImagePath = visual?.BannerImagePath ?? string.Empty,
+            ProducerName = producer.FullName,
+            Brand = string.Join(", ", offerings.Select(item => item.Brand).Where(item => !string.IsNullOrWhiteSpace(item)).Distinct()),
+            Description = first.ProductDescription,
+            Products = string.Join(", ", offerings.Select(item => item.Products).Distinct()),
+            PhoneDisplay = phone ?? string.Empty,
+            PhoneLink = string.IsNullOrWhiteSpace(phone) ? null : $"tel:{OnlyDigits(phone)}",
+            Email = offerings.Select(item => item.Email).FirstOrDefault(item => !string.IsNullOrWhiteSpace(item)),
+            SocialPageText = socialText,
+            SocialLinks = ExtractSocialLinks(socialText),
+            Links = ExtractLinks(socialText),
+            Offerings = offerings.Select(item => new ProducerOfferingViewModel
             {
-                LegacyId = "prod-001",
-                ProducerName = "RUBÍ NEREIDA SOTELO MENDÍVIL",
-                Brand = "ABUELA MACHA",
-                CategoryName = "SALSAS Y CONDIMENTOS",
-                Description = "SALSAS MACHA EN DISTINTOS NIVELES DE PICOR Y SABORES FRUTALES.",
-                PhoneDisplay = "6271509265",
-                Url = "/productores/prod-001"
-            },
-            new ProducerListRowViewModel
-            {
-                LegacyId = "prod-002",
-                ProducerName = "ANA VIRGINIA ROCHA CARRILLO",
-                Brand = "GOLDEN PECANS",
-                CategoryName = "FRUTOS SECOS, NUECES Y DERIVADOS",
-                Description = "PRODUCTOS ARTESANALES DERIVADOS DE NUEZ Y HOJA DE NOGAL.",
-                PhoneDisplay = "6145159396",
-                Url = "/productores/prod-002"
-            }
-        ];
-    }
-
-    private static List<ProducerListRowViewModel> GetFallbackCategoryRows(string slug)
-    {
-        if (string.Equals(slug, "bebidas-artesanales", StringComparison.OrdinalIgnoreCase))
-        {
-            return
-            [
-                new ProducerListRowViewModel { LegacyId = "prod-101", ProducerName = "ROSA AZUCENA BORUNDA ROSALES", Brand = "SOTOL ALAMEDA", CategoryName = "BEBIDAS ARTESANALES", Description = "SOTOL ARTESANAL", PhoneDisplay = "6141972590", Url = "/productores/prod-101" },
-                new ProducerListRowViewModel { LegacyId = "prod-102", ProducerName = "ROSA AZUCENA BORUNDA ROSALES", Brand = "SOTOL ALAMEDA", CategoryName = "BEBIDAS ARTESANALES", Description = "SOTOL ARTESANAL", PhoneDisplay = "6141972590", Url = "/productores/prod-102" }
-            ];
-        }
-
-        if (string.Equals(slug, "salsas-condimentos", StringComparison.OrdinalIgnoreCase))
-        {
-            return
-            [
-                new ProducerListRowViewModel { LegacyId = "prod-001", ProducerName = "RUBÍ NEREIDA SOTELO MENDÍVIL", Brand = "ABUELA MACHA", CategoryName = "SALSAS Y CONDIMENTOS", Description = "SALSAS MACHA EN DISTINTOS NIVELES DE PICOR Y SABORES FRUTALES.", PhoneDisplay = "6271509265", Url = "/productores/prod-001" },
-                new ProducerListRowViewModel { LegacyId = "prod-002", ProducerName = "RUBÍ NEREIDA SOTELO MENDÍVIL", Brand = "ABUELA MACHA", CategoryName = "SALSAS Y CONDIMENTOS", Description = "SALSAS MACHA EN DISTINTOS NIVELES DE PICOR Y SABORES FRUTALES.", PhoneDisplay = "6271509265", Url = "/productores/prod-002" }
-            ];
-        }
-
-        return [];
-    }
-#else
-    private static List<ProducerListRowViewModel> GetFallbackProveedores() => [];
-
-    private static List<ProducerListRowViewModel> GetFallbackCategoryRows(string slug) => [];
-#endif
-
-    private static string ThemeClassByIndex(int index)
-        => (index % 4) switch
-        {
-            0 => "theme-blue",
-            1 => "theme-pink",
-            2 => "theme-purple",
-            _ => "theme-yellow"
+                Category = item.Category.Name,
+                Brand = item.Brand,
+                Products = item.Products,
+                Description = item.ProductDescription
+            }).ToList()
         };
-
-    private static string SocialIconPath(string platform)
-        => platform.Trim().ToLowerInvariant() switch
-        {
-            "facebook" => "/media/assets/iconos/facebook.png",
-            "instagram" => "/media/assets/iconos/instagram.png",
-            _ => string.Empty
-        };
-
-    private static bool IsUsableSocialUrl(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url) || url == "#")
-        {
-            return false;
-        }
-
-        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
-            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
 
-    private static string NormalizeSearchQuery(string? value)
-        => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
-
-    private static string EscapeLikePattern(string value)
-        => value
-            .Replace("[", "[[]", StringComparison.Ordinal)
-            .Replace("%", "[%]", StringComparison.Ordinal)
-            .Replace("_", "[_]", StringComparison.Ordinal);
-
-    private static List<string> GetMatchedCatalogSlugs(string searchQuery)
+    private static CategoryCardViewModel MapCategoryCard(PublicCategoryDefinition item, string name) => new()
     {
-        if (string.IsNullOrWhiteSpace(searchQuery))
-        {
-            return [];
-        }
+        Name = name, Slug = item.Slug, ImagePath = item.HomeImagePath, ThemeClass = item.ThemeClass
+    };
 
-        return PublicCategoryCatalog.Categories
-            .Where(category => CategoryMatchesSearch(category, searchQuery))
-            .Select(category => category.Slug)
-            .ToList();
+    private static bool Matches(DirectoryOffering item, string query)
+    {
+        var search = Normalize(query);
+        return new[] { item.Producer.FullName, item.Brand, item.Products, item.ProductDescription,
+            item.Category.Name, item.ContactNumber, item.Email }
+            .Any(value => value is not null && Normalize(value).Contains(search, StringComparison.Ordinal));
     }
 
-    private static bool CategoryMatchesSearch(PublicCategoryDefinition category, string searchQuery)
+    private static string Normalize(string value)
     {
-        var normalizedQuery = NormalizeForSearch(searchQuery);
-        if (string.IsNullOrWhiteSpace(normalizedQuery))
-        {
-            return false;
-        }
-
-        return ContainsNormalized(category.Name, normalizedQuery)
-            || ContainsNormalized(category.Slug, normalizedQuery)
-            || category.LegacySlugs.Any(slug => ContainsNormalized(slug, normalizedQuery))
-            || category.Chips.Any(chip => ContainsNormalized(chip, normalizedQuery));
+        var decomposed = value.ToUpperInvariant().Normalize(NormalizationForm.FormD);
+        var result = new StringBuilder();
+        foreach (var character in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark) result.Append(character);
+        return result.ToString();
     }
 
-    private static List<ProducerListRowViewModel> FilterProducerRows(
-        List<ProducerListRowViewModel> rows,
-        string searchQuery,
-        IReadOnlyCollection<string> matchedCatalogSlugs)
+    private static string OnlyDigits(string value) => new(value.Where(char.IsDigit).ToArray());
+
+    private static List<SocialLinkViewModel> ExtractSocialLinks(string text)
     {
-        if (string.IsNullOrWhiteSpace(searchQuery))
+        var links = new List<SocialLinkViewModel>();
+        foreach (Match match in Regex.Matches(text, @"https?://[^\s,;]+", RegexOptions.IgnoreCase))
         {
-            return rows;
-        }
-
-        var normalizedQuery = NormalizeForSearch(searchQuery);
-        var matchedCategories = matchedCatalogSlugs
-            .Select(PublicCategoryCatalog.FindBySlug)
-            .Where(category => category is not null)
-            .ToList();
-
-        return rows
-            .Where(row =>
-                ContainsNormalized(row.LegacyId, normalizedQuery)
-                || ContainsNormalized(row.ProducerName, normalizedQuery)
-                || ContainsNormalized(row.Brand, normalizedQuery)
-                || ContainsNormalized(row.CategoryName, normalizedQuery)
-                || ContainsNormalized(row.Description, normalizedQuery)
-                || ContainsNormalized(row.PhoneDisplay, normalizedQuery)
-                || matchedCategories.Any(category => category is not null && ContainsNormalized(row.CategoryName, NormalizeForSearch(category.Name))))
-            .ToList();
-    }
-
-    private static bool ContainsNormalized(string? source, string normalizedQuery)
-        => !string.IsNullOrWhiteSpace(source)
-            && NormalizeForSearch(source).Contains(normalizedQuery, StringComparison.Ordinal);
-
-    private static string NormalizeForSearch(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var normalized = value.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(normalized.Length);
-
-        foreach (var character in normalized)
-        {
-            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(character);
-            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
+            var url = match.Value.TrimEnd('.', ')');
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) continue;
+            string? platform = uri.Host.Contains("facebook", StringComparison.OrdinalIgnoreCase) ? "Facebook"
+                : uri.Host.Contains("instagram", StringComparison.OrdinalIgnoreCase) ? "Instagram" : null;
+            if (platform is null || links.Any(item => item.Label == platform && item.Url == url)) continue;
+            links.Add(new SocialLinkViewModel
             {
-                builder.Append(char.ToLowerInvariant(character));
-            }
+                Label = platform, Url = url, IconPath = $"/media/assets/iconos/{platform.ToLowerInvariant()}.png"
+            });
         }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
+        return links;
     }
 
-    private static string OnlyDigits(string value)
-        => new(value.Where(char.IsDigit).ToArray());
+    private static List<DirectoryLinkViewModel> ExtractLinks(string text)
+    {
+        return Regex.Matches(text, @"https?://[^\s,;]+", RegexOptions.IgnoreCase)
+            .Select(match => match.Value.TrimEnd('.', ')'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(url => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            .Select(url => new DirectoryLinkViewModel
+            {
+                Label = new Uri(url).Host,
+                Url = url
+            }).ToList();
+    }
 }
 
+public sealed record VisualCtaDefinition(string Title, string Url, string ImagePath, string CssClass);
 public sealed class HomePageViewModel
 {
     public string BannerImagePath { get; set; } = string.Empty;
-
     public List<VisualCtaDefinition> Ctas { get; set; } = [];
-
     public List<CategoryCardViewModel> Categories { get; set; } = [];
 }
-
-public sealed class VisualCtaDefinition
-{
-    public VisualCtaDefinition(string title, string url, string imagePath, string cssClass)
-    {
-        Title = title;
-        Url = url;
-        ImagePath = imagePath;
-        CssClass = cssClass;
-    }
-
-    public string Title { get; }
-
-    public string Url { get; }
-
-    public string ImagePath { get; }
-
-    public string CssClass { get; }
-}
-
 public sealed class CategoryCardViewModel
 {
     public string Name { get; set; } = string.Empty;
-
     public string Slug { get; set; } = string.Empty;
-
     public string ImagePath { get; set; } = string.Empty;
-
     public string ThemeClass { get; set; } = string.Empty;
 }
-
 public sealed class ProveedoresPageViewModel
 {
     public string HeroImagePath { get; set; } = string.Empty;
-
     public string SearchQuery { get; set; } = string.Empty;
-
     public bool HasSearch => !string.IsNullOrWhiteSpace(SearchQuery);
-
     public List<ProducerListRowViewModel> Rows { get; set; } = [];
 }
-
 public sealed class CategoryPageViewModel
 {
     public string Slug { get; set; } = string.Empty;
-
     public string CategoryName { get; set; } = string.Empty;
-
     public string BannerImagePath { get; set; } = string.Empty;
-
     public List<ChipViewModel> Chips { get; set; } = [];
-
     public List<ProducerListRowViewModel> Rows { get; set; } = [];
 }
-
 public sealed class ChipViewModel
 {
     public string Label { get; set; } = string.Empty;
-
     public string ThemeClass { get; set; } = string.Empty;
-
     public string? IconPath { get; set; }
 }
-
 public sealed class ProducerListRowViewModel
 {
-    public string LegacyId { get; set; } = string.Empty;
-
+    public string ProducerId { get; set; } = string.Empty;
     public string ProducerName { get; set; } = string.Empty;
-
     public string Brand { get; set; } = string.Empty;
-
     public string CategoryName { get; set; } = string.Empty;
-
     public string Description { get; set; } = string.Empty;
-
     public string PhoneDisplay { get; set; } = string.Empty;
-
     public string Url { get; set; } = string.Empty;
 }
-
 public sealed class ProducerDetailViewModel
 {
     public string Slug { get; set; } = string.Empty;
-
     public string CategoryName { get; set; } = string.Empty;
-
     public string BannerImagePath { get; set; } = string.Empty;
-
     public string ProducerName { get; set; } = string.Empty;
-
     public string Brand { get; set; } = string.Empty;
-
     public string Description { get; set; } = string.Empty;
-
     public string Products { get; set; } = string.Empty;
-
-    public string Municipality { get; set; } = string.Empty;
-
     public string PhoneDisplay { get; set; } = string.Empty;
-
     public string? PhoneLink { get; set; }
-
     public string? Email { get; set; }
-
-    public string? WhatsappDisplay { get; set; }
-
-    public string? WhatsappLink { get; set; }
-
+    public string SocialPageText { get; set; } = string.Empty;
+    public List<ProducerOfferingViewModel> Offerings { get; set; } = [];
     public List<ProducerImageViewModel> Images { get; set; } = [];
-
     public List<SocialLinkViewModel> SocialLinks { get; set; } = [];
-
-    public List<ExternalLinkViewModel> ExternalLinks { get; set; } = [];
+    public List<DirectoryLinkViewModel> Links { get; set; } = [];
 }
-
+public sealed class ProducerOfferingViewModel
+{
+    public string Category { get; set; } = string.Empty;
+    public string? Brand { get; set; }
+    public string Products { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+}
 public sealed class ProducerImageViewModel
 {
     public string Url { get; set; } = string.Empty;
-
     public string AltText { get; set; } = string.Empty;
-
     public bool IsPrimary { get; set; }
 }
-
 public sealed class SocialLinkViewModel
 {
     public string Label { get; set; } = string.Empty;
-
     public string Url { get; set; } = string.Empty;
-
     public string IconPath { get; set; } = string.Empty;
 }
-
-public sealed class ExternalLinkViewModel
+public sealed class DirectoryLinkViewModel
 {
     public string Label { get; set; } = string.Empty;
-
     public string Url { get; set; } = string.Empty;
 }
